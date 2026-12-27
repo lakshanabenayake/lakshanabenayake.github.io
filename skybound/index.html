@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#14285c" />
+    <title>Skybound — Skyline City</title>
+    <link rel="icon" href="data:," />
+    <script type="module" crossorigin src="./assets/index-BYcHJdbc.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/segments-DMj3FgyA.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-Cakgjgyw.css">
+  </head>
+  <body>
+    <canvas id="game" aria-label="Skybound parkour course"></canvas>
+    <main id="home">
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 62 40" width="53" height="36" aria-hidden="true">
+            <path fill="#ffc137" d="M0 36 24 3h12L12 36z" />
+            <path fill="white" d="M17 36 41 3h16L40 25h16L47 36z" />
+          </svg>
+          SKYBOUND
+        </div>
+        <button id="compareMotion" class="light" aria-haspopup="dialog" aria-controls="compare">Compare motion</button>
+        <button id="cameraMenu" class="light" aria-controls="cameraPanel">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12H2V7a1 1 0 0 1 1-1Z"/>
+            <circle cx="12" cy="12" r="4"/>
+          </svg> Camera <kbd>V</kbd>
+        </button>
+        <button id="help" class="light">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <rect x="1" y="5" width="22" height="14" rx="3" />
+            <path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15h8" /></svg
+          >Controls <kbd>?</kbd>
+        </button>
+      </header>
+      <section>
+        <div class="tiny"><i></i>01 &nbsp; / &nbsp; SKYLINE CITY</div>
+        <h1>SKY<span>BOUND</span></h1>
+        <p>Run the skyline. Find your own line.</p>
+        <div class="runnerPicker" role="group" aria-label="Local runner">
+          <span>Runner</span>
+          <button id="aster" aria-pressed="true">Aster</button>
+          <button id="violet" aria-pressed="false">Violet</button>
+          <small role="status" id="runnerStatus"></small>
+        </div>
+        <div class="modes">
+          <button class="primary" id="solo">
+            Free run
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path d="M3 12h17m-7-7 7 7-7 7" />
+            </svg>
+          </button>
+          <button class="light" id="chase" aria-haspopup="dialog">
+            Run &amp; Catch
+            <svg width="25" height="21" viewBox="0 0 25 21" fill="none" stroke="currentColor" stroke-width="2.3">
+              <path d="m3 4 6 6-6 6m8-12 6 6-6 6"/><path d="M22 3v14"/>
+            </svg>
+          </button>
+          <button class="light" id="trials">
+            Time trials
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              fill="none"
+            >
+              <circle cx="12" cy="14" r="8" />
+              <path d="M9 2h6M12 2v4m6 2 2-2m-8 8 3-4" />
+            </svg>
+          </button>
+          <button class="light" id="multi">
+            Last standing
+            <svg
+              width="23"
+              height="21"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.8"
+              fill="none"
+            >
+              <circle cx="9" cy="7" r="4" />
+              <path d="M2 21v-3q0-4 7-4t7 4v3M16 3q7 4 0 8M18 14q4 1 4 5v2" />
+            </svg>
+          </button>
+        </div>
+        <div id="best" role="status"></div>
+      </section>
+      <div class="touchOnly" id="touchTip">Left stick to move and sprint · Swipe to look</div>
+      <footer>
+        <span><kbd>W A S D</kbd> Move</span><span><kbd>SPACE</kbd> Jump</span
+        ><span><kbd>SHIFT</kbd> Sprint</span><span><kbd>C</kbd> Slide / Roll</span
+        ><span><kbd>F</kbd> Flip</span>
+      </footer>
+    </main>
+    <dialog id="chaseLobby" aria-labelledby="chaseTitle">
+      <div class="tiny"><i></i> SKYLINE ARENA &nbsp; / &nbsp; 1 VS 1</div>
+      <h2 id="chaseTitle">Run &amp; Catch</h2>
+      <div id="duelChoices">
+      <p>Most time as runner in 60 seconds wins. Face your rival within 2.15 m to catch and swap. Use your two safe seconds to sprint up a gold ramp or escape along a balcony.</p>
+      <button id="privatePlay" class="primary">Online <span>Private room ↗</span></button>
+      <button id="chaseOnline" class="light">LAN <span>Two PCs</span></button>
+      <small id="onlineNote">Both players join this server. Use WASD and the mouse, Shift to sprint and E to catch.</small>
+      <button id="chaseSplit" class="light">Split screen <span>One keyboard</span></button>
+      <div class="keyGrid">
+        <span></span><b>Player 1</b><b>Player 2</b>
+        <span>Run / turn</span><b>W A S D</b><b>Arrow keys</b>
+        <span>Catch</span><b>E</b><b>K</b>
+        <span>Jump</span><b>Space</b><b>L</b>
+        <span>Slide / flip</span><b>C / F</b><b>J / I</b>
+      </div>
+      <small>Split screen uses auto-sprint. A and D turn your view. Press Esc to pause.</small>
+      </div>
+      <div id="privatePanel" hidden>
+        <div id="roomSetup">
+          <label for="nickname">Player name</label>
+          <input id="nickname" maxlength="14" autocomplete="nickname" placeholder="Choose a name" />
+          <button id="returnRoom" class="light" hidden></button>
+          <button id="createRoom" class="primary">Create room <span>Invite a friend</span></button>
+          <div class="roomDivider">or join a room</div>
+          <div class="roomRow">
+            <input id="friendCode" aria-label="Room code" placeholder="7-CHAR CODE" maxlength="7" autocomplete="off" autocapitalize="characters" />
+            <button id="joinRoom" class="light">Join</button>
+          </div>
+        </div>
+        <div id="roomWait" hidden>
+          <small id="hostLabel"></small>
+          <strong id="roomCode"></strong>
+          <button id="copyInvite" class="primary">Copy invite link</button>
+          <input id="manualLink" readonly aria-label="Invitation link" hidden />
+          <small>Share the code or link with one friend. The countdown begins when they join.</small>
+        </div>
+        <p id="roomStatus" role="status"></p>
+        <a id="roomFallback" hidden>Open online play on SkyBound ↗</a>
+        <small>Click the course for mouse look · WASD to move · Shift to sprint · E to catch</small>
+      </div>
+      <button id="chaseBack" class="light">Back</button>
+    </dialog>
+    <div id="hud" hidden>
+      <section id="chaseHud" hidden aria-label="Run and Catch">
+        <div class="duelView" id="side1"></div>
+        <div class="duelView" id="side2"></div>
+        <div id="roomMeter" hidden></div>
+        <div id="chaseClock"></div>
+        <div id="chaseEvent" role="status"></div>
+      </section>
+      <div id="stats"></div>
+      <nav class="touchOnly" id="touchTools" aria-label="Run controls">
+        <button id="touchMap">Map</button>
+        <button id="touchPause" aria-label="Pause">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M4 3h4v14H4zm8 0h4v14h-4z"/>
+          </svg>
+        </button>
+      </nav>
+      <div class="touchOnly" id="pad" role="group" aria-label="Parkour controls">
+        <div id="stick" role="group" aria-label="Drag to move, push to the edge to sprint">
+          <svg viewBox="0 0 100 100" aria-hidden="true" stroke="currentColor" stroke-width="2.3" fill="none">
+            <path d="M43 14l7-6 7 6m-14 6 7-6 7 6M86 44l5 6-5 6M14 44l-5 6 5 6M44 86l6 5 6-5"/>
+          </svg>
+          <span id="knob"></span>
+        </div>
+        <button data-action="flip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 8M3 4v7h7M9 15l4-5 2 4"/></svg>
+          Flip
+        </button>
+        <button data-action="slide">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><path d="m6 10 5 6h9M3 20h18M9 13l6-2 5 5"/></svg>
+          Slide
+        </button>
+        <button data-action="jump">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="4" r="2"/><path d="m3 11 5-2 6 1 6-7M13 10l-3 5-7 5m7-5 7-1 2 6"/></svg>
+          Jump
+        </button>
+        <button data-action="tag" id="touchTag">Tag</button>
+      </div>
+      <div id="district"></div>
+      <div id="timer" hidden></div>
+      <div id="chain" hidden><strong></strong><span></span><i></i></div>
+      <div id="atlasHint"><kbd>M</kbd> Map</div>
+      <button id="cameraToggle" aria-controls="cameraPanel" aria-keyshortcuts="V"><kbd>V</kbd> Camera</button>
+      <div id="score"></div>
+      <div id="pointer">▲</div>
+      <div id="notice"></div>
+      <div id="hint"></div>
+      <div id="action"></div>
+      <div id="velocity"></div>
+      <div id="pausehint"><kbd>ESC</kbd> Menu</div>
+    </div>
+    <aside id="cameraPanel" hidden aria-label="Camera and graphics">
+      <div class="settingTabs">
+        <button id="cameraTab" aria-pressed="true" aria-controls="cameraFields">Camera</button>
+        <button id="graphicsTab" aria-pressed="false" aria-controls="graphicsFields">Graphics</button>
+      </div>
+      <div id="cameraFields">
+        <div class="tiny"><i></i><span id="cameraReading">CAMERA</span></div>
+        <h2 id="cameraTitle">Cinematic camera</h2>
+        <label for="camera-fov"><span id="cameraFovLabel">Base FOV</span><output for="camera-fov"></output></label>
+        <input id="camera-fov" type="range" />
+        <label for="camera-distance">Distance<output for="camera-distance"></output></label>
+        <input id="camera-distance" type="range" />
+        <label for="camera-smoothing">Smoothing<output for="camera-smoothing"></output></label>
+        <input id="camera-smoothing" type="range" />
+        <label for="camera-tilt">Wall run tilt<output for="camera-tilt"></output></label>
+        <input id="camera-tilt" type="range" />
+        <p id="cameraNote"></p>
+      </div>
+      <div id="graphicsFields" hidden>
+        <label for="quality">Graphics
+          <select id="quality">
+            <option value="auto">Auto</option>
+            <option value="high">High</option>
+            <option value="balanced">Balanced</option>
+          </select>
+        </label>
+        <label for="fpsLimit">Frame limit
+          <select id="fpsLimit">
+            <option value="30">30 FPS</option>
+            <option value="60">60 FPS</option>
+            <option value="90">90 FPS</option>
+            <option value="120">120 FPS</option>
+            <option value="0">Display</option>
+          </select>
+        </label>
+        <label for="fpsMeter">FPS counter
+          <select id="fpsMeter"><option value="off">Off</option><option value="on">On</option></select>
+        </label>
+        <p id="qualityNote"></p>
+        <div id="graphicsReading"></div>
+      </div>
+      <div class="cameraActions">
+        <button class="light" id="resetCamera">Reset</button>
+        <button class="primary" id="closeCamera">Done <kbd>V</kbd></button>
+      </div>
+    </aside>
+    <div id="atlas" hidden role="dialog" aria-modal="true" aria-labelledby="atlasTitle">
+      <div class="atlasBody">
+        <header>
+          <div class="tiny"><i></i> SKYBOUND &nbsp; / &nbsp; CITY MAP</div>
+          <button class="light" id="back">Back <kbd>ESC</kbd></button>
+        </header>
+        <div class="atlasGrid">
+          <div class="plan">
+            <h2 id="atlasTitle">Time trials</h2>
+            <svg
+              id="chart"
+              viewBox="-77 -117 215 137"
+              role="img"
+              aria-label="Skyline City course map"
+            ></svg>
+            <div id="legend"></div>
+          </div>
+          <div class="choices">
+            <div id="routes"></div>
+            <div id="detail"></div>
+            <div class="launch">
+              <button class="light" id="explore">Explore</button
+              ><button class="primary" id="race">Start trial <span>→</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="overlay" hidden>
+      <article role="dialog" aria-modal="true" aria-labelledby="title">
+        <div class="tiny"><i></i> SKYBOUND</div>
+        <h2 id="title"></h2>
+        <div id="message"></div>
+        <button class="primary" id="accept"></button>
+        <button class="light" id="restart" hidden></button>
+        <button class="light" id="exit">Main menu</button>
+      </article>
+    </div>
+    <dialog id="compare" aria-labelledby="motionTitle">
+      <div class="motionTop">
+        <h2 id="motionTitle">Compare motion</h2>
+        <button class="light" id="motionClose">Close</button>
+      </div>
+      <div class="motionPair">
+        <div>
+          <div class="motionLine"><b>Violet · Phase 5.6.2</b><output id="motionClock">0.00 s</output></div>
+          <video id="clip" muted playsinline preload="none" aria-label="Violet's Skyline Circuit run"></video>
+        </div>
+        <div>
+          <div class="motionLine"><b>Reference</b><button id="replaceVideo" hidden>Change video</button></div>
+          <div class="localDrop">
+            <input hidden id="motionInput" type="file" accept="video/*"/>
+            <div id="localPrompt">
+              <button class="light" id="chooseVideo">Choose local video</button>
+              <p>Your video stays on this device.</p>
+            </div>
+            <video id="reference" hidden muted playsinline aria-label="Your local reference"></video>
+          </div>
+        </div>
+      </div>
+      <label id="offsetLine" hidden>Reference start <input id="offset" type="range" min="0" max="0" step="0.033333333" value="0"><output id="offsetClock">0.00 s</output></label>
+      <input id="scrub" type="range" min="0" max="19.7" value="0" step="0.001" aria-label="Replay position">
+      <div class="motionControls">
+        <button class="primary" id="motionPlay" disabled>Play</button>
+        <button class="light" id="prevFrame" aria-label="Previous frame">−1 frame</button>
+        <button class="light" id="nextFrame" aria-label="Next frame">+1 frame</button>
+        <select id="motionSection" aria-label="Jump to move" disabled><option value="" disabled selected>Jump to move</option></select>
+        <select id="rate" aria-label="Playback speed"><option value="1">1× speed</option><option value="0.5">0.5× speed</option><option value="0.25">0.25× speed</option></select>
+      </div>
+      <div id="motionError" role="status"></div>
+    </dialog>
+  </body>
+</html>
