@@ -21,7 +21,7 @@
 <main>
   <b>SKYBOUND / 1 VS 1</b>
   <h1>Connection check</h1>
-  <p>Test private rooms without loading the 3D game. This opens two temporary seats, checks the match clock and closes the room.</p>
+  <p>Test private rooms without loading the 3D game. This opens two temporary seats, compares persistent WebSockets with HTTPS and closes the room.</p>
   <output aria-live="polite" id="result"></output>
   <button id="run">Test connection</button>
   <a href="./">Play SkyBound ↗</a>
@@ -41,23 +41,57 @@
       if(!response.ok)throw Error('Room service returned '+response.status)
       return result
     }
+    const sockets=[]
+    function connect(key){
+      const url=new URL(endpoint, location.href)
+      url.protocol=url.protocol==='https:'?'wss:':'ws:'
+      const ws=new WebSocket(url)
+      sockets.push(ws)
+      return new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(Error('Socket timeout')),4000)
+        ws.onclose=ws.onerror=()=>reject(Error('Socket unavailable'))
+        ws.onopen=()=>{
+          clearTimeout(timeout)
+          resolve(seq=>new Promise((ok,fail)=>{
+            const timeout=setTimeout(()=>fail(Error('No response')),5000)
+            ws.onmessage=e=>{
+              clearTimeout(timeout)
+              const data=JSON.parse(e.data)
+              if(data.reply!==seq||data.error)fail(Error('Unexpected response'))
+              else ok(data)
+            }
+            ws.send(JSON.stringify({op:'sync',code,key,seq,input:{x:0,z:0,yaw:0}}))
+          }))
+        }
+      })
+    }
     output.textContent='Opening a private room…'
     try{
       code=(await request('create',host,{name:'Test A'})).code
       const joined=await request('join',friend,{name:'Test B'})
       if(joined.id!==2||joined.names.length!==2)throw Error('Second seat unavailable')
       output.textContent='Two seats connected. Checking round trips…'
-      const times=[]
-      let tick=joined.tick
-      for(let seq=1;seq<=3;seq++){
-        await new Promise(done=>setTimeout(done,120))
-        const t=performance.now()
-        const [a,b]=await Promise.all([host,friend].map(key=>request('sync',key,{seq})))
-        times.push(Math.round(performance.now()-t))
-        if(a.id!==1||b.id!==2||Math.max(a.tick,b.tick)<=tick)throw Error('Clock did not advance')
-        tick=Math.max(a.tick,b.tick)
+      let seq=0,tick=joined.tick
+      async function measure(pair){
+        const times=[]
+        for(let i=0;i<3;i++){
+          await new Promise(done=>setTimeout(done,140))
+          const t=performance.now()
+          seq++
+          const [a,b]=await Promise.all(pair.map(fn=>fn(seq)))
+          times.push(Math.round(performance.now()-t))
+          if(a.id!==1||b.id!==2||Math.max(a.tick,b.tick)<=tick)throw Error('Clock did not advance')
+          tick=Math.max(a.tick,b.tick)
+        }
+        return times.sort((a,b)=>a-b)[1]
       }
-      output.textContent='Both seats synced · Match clock running\nMedian paired round trip '+times.sort((a,b)=>a-b)[1]+' ms'
+      let ws
+      try{ws=await measure(await Promise.all([host,friend].map(connect)))}catch{}
+      for(const socket of sockets)socket.close()
+      const label=ws!==undefined?'WebSocket · '+ws+' ms':'WebSocket unavailable · using HTTPS'
+      output.textContent=label+'\nChecking HTTPS…'
+      const http=await measure([host,friend].map(key=>seq=>request('sync',key,{seq,input:{x:0,z:0,yaw:0}})))
+      output.textContent='Both seats synced · Clock running\nMedian paired round trips\n'+label+'\nHTTPS · '+http+' ms'
     }catch(error){
       output.textContent='Connection failed. '+error.message
     }finally{
