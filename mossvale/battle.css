@@ -1,0 +1,58 @@
+#hunt,#boss,#combat,#floaters{position:absolute}
+#hunt{left:3%;top:198px;padding:8px 14px 8px 11px;gap:7px;color:#fffada;background:#203e3cf5;border:1px solid #fff9;font-size:14px}
+#hunt svg{color:#9efedb;width:19px;height:19px}#count{color:#9efedb}
+#hunts{width:min(500px,94vw);max-height:92dvh;padding:26px 28px;font-size:14px}
+#hunts h2{margin:0 0 6px}#stat{color:#397461}
+#cards{display:grid;gap:10px;margin:17px 0}
+#cards button{overflow:hidden;padding:11px 12px;color:#fff4d4;border-radius:18px;justify-content:start;text-align:left;gap:12px;line-height:1.35;font-size:13px;background:radial-gradient(ellipse at 7% 26%,#6862a8,transparent 66%),linear-gradient(110deg,#353464,#182844)}
+#cards button+button{background:radial-gradient(ellipse at 6% 22%,#b96737,transparent 68%),linear-gradient(120deg,#7b3740,#432336)}
+#cards b{display:block;font:600 26px Fraunces;margin:3px 0}
+#cards i{font:500 28px/24px Georgia;color:#ffe09c;margin-left:5px}
+#cards small{font-size:10px;color:#ffda93;letter-spacing:1px}
+#cards svg{width:93px;height:93px;stroke:#fff0b5;stroke-width:1.3;flex:none}
+#tactic,#spoils{background:#e2eed9;padding:10px 14px;border-radius:13px;line-height:1.55}
+#spoils{margin-top:14px;background:#ffdfa5}#memory{color:#567064;font-size:12px}
+#huntActions{display:flex;gap:10px}
+#huntActions button{padding:10px 15px;flex:1;background:#214f43;color:#fff9e8}
+#huntActions #retire{background:#efe6c6;color:#604833;flex:1.45}
+#boss{left:50%;top:23px;translate:-50% 0;width:min(34vw,420px);padding:11px 20px 15px;background:#21223be8;border-radius:16px;border:1px solid #ffdb9e95;pointer-events:none}
+#bossName{font:600 20px Fraunces}#bossHp{float:right;font-size:13px;color:#ffda99}
+#bossTrack{margin-top:7px;background:#120f20;border-radius:6px;overflow:hidden}
+#health{height:7px;background:linear-gradient(90deg,#dc4e69,#ff974e);transition:width .18s}
+#intent:not(:empty){position:absolute;top:108%;left:50%;translate:-50% 0;padding:5px 16px;background:#7f2835ec;white-space:nowrap;border-radius:18px;font-size:14px}
+#combat{bottom:49px;left:50%;translate:-50% 0;gap:31px}
+#combat button{width:61px;height:61px;position:relative;touch-action:none;background:conic-gradient(#151734b8 var(--cool,0deg),transparent 0),linear-gradient(140deg,#ffffff2b,transparent 50%),#275655;border-radius:50%;border:2px solid #ffe3a3;box-shadow:0 2px 7px #1f2b3b66,inset 0 0 0 3px #29252636}
+#combat button:nth-child(2){background-color:var(--spell)}
+#combat button:nth-child(3){background-color:#35537b}
+#combat button:last-child{background-color:#76406a}
+#combat button svg{width:30px;height:30px;flex-shrink:0}
+#combat kbd{position:absolute;top:-4px;right:-6px;background:#fff5d4;color:#183930;font:bold 13px/22px Nunito;width:22px;min-width:0;padding:0;border-radius:50%}
+#combat span{position:absolute;top:106%;left:50%;translate:-50% 0;padding:3px 8px;font:700 12px Nunito;background:#132e34ce;color:#fffbe8;border-radius:14px;white-space:nowrap}
+#floaters{inset:0;overflow:hidden;pointer-events:none}
+#floaters>div{position:absolute;translate:-50% -50%;white-space:nowrap;text-shadow:0 1px 4px #291c29,0 0 2px #291c29}
+.hit{font:bold 23px Fraunces;-webkit-text-stroke:.45px #231633}
+.gain{top:24%;left:50%;color:#b4ffdb;padding:7px 15px;background:#143932de;border-radius:18px;font-size:14px}
+.enemy{font-size:11px;background:#311c30dc;border-radius:6px;padding:2px 6px}
+.enemy div{height:3px;background:#ff8273;border-radius:3px}
+body.fighting #bar,body.duel #voyage,body.fighting #extras button:not(#jump){display:none}
+body.fighting #message{bottom:130px}
+body.duel #message{display:none}
+@media(max-width:980px){#boss{top:90px;width:min(47vw,386px)}}
+@media(max-width:680px),(max-height:560px){
+ #hunt{top:113px;left:14px;font-size:12px;padding:6px 10px}
+ #boss{top:115px;left:auto;right:13px;translate:0;width:58%;padding:6px 12px;border-radius:13px}
+ #bossName{font-size:16px}#bossHp{font-size:11px}#intent:not(:empty){font-size:12px}
+ #combat{gap:19px;left:46%;bottom:45px}
+ #combat button{width:47px;height:47px}
+ #combat button svg{width:23px;height:23px}
+ #combat span{font-size:10px;padding:3px 4px}
+ body.fighting #jump{width:44px;height:44px}
+ body.fighting #extras{bottom:113px}
+ body.fighting #action,body.fighting #way{bottom:119px}
+ body.fighting #voyage{bottom:168px}
+ body.fighting #roam{display:none}
+ #hunts{padding:18px}#cards svg{width:66px;height:66px}#cards button{font-size:12px;padding:10px;gap:8px}#cards small{letter-spacing:.3px}
+}
+@media(max-height:560px) and (min-width:681px){
+ #boss{top:58px;width:40%;right:31%}#hunt{top:153px}#combat{bottom:36px}
+}

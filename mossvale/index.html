@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,user-scalable=no,initial-scale=1,viewport-fit=cover">
+<title>Mossvale • Liberty Spring</title>
+<style>
+@font-face{font-family:Fraunces;src:url(assets/fraunces.woff2)}
+@font-face{font-family:Nunito;src:url(assets/nunito.woff2)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#87a174;color:#fffae6;overflow:hidden;font:600 16px Nunito,sans-serif;user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;position:absolute;inset:0}
+canvas:active{cursor:grabbing}
+header,nav,#bar,#action,#title,#zone,button,.hint,#message{display:flex;align-items:center}
+header{position:absolute;left:0;top:0;right:0;justify-content:space-between;padding:26px 3%;pointer-events:none;background:linear-gradient(#112e3066,transparent);align-items:flex-start}
+#title{gap:13px;text-shadow:0 2px 5px #193b31ab}
+h1,h2{font:600 36px/1.08 Fraunces,Georgia,serif;margin:0;letter-spacing:-1.3px}
+#zone{font-size:14px;letter-spacing:.45px;margin-top:4px;gap:5px}
+#emblem{width:54px;height:58px;filter:drop-shadow(0 2px 3px #1e392e80)}
+nav{gap:10px;pointer-events:auto}
+button{font:inherit;border:none;background:#fff9e6;color:#294a3c;justify-content:center;cursor:pointer;border-radius:50px;box-shadow:0 3px 10px #153c3740;transition:transform .2s,background .2s}
+button:hover{transform:translateY(-2px);background:#fff}
+button:active{transform:scale(.94)}
+nav button,#close{width:45px;height:45px;padding:0}
+svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#bar,#message,#action{position:absolute;bottom:28px;left:50%;translate:-50% 0;border-radius:40px;white-space:nowrap;gap:22px;transition:opacity .55s}
+#bar,#message{background:#173531cd;box-shadow:0 4px 20px #21372824;border:1px solid #fff6;backdrop-filter:blur(10px);font-size:14px;padding:12px 23px;pointer-events:none}
+#bar.idle{opacity:0}
+.hint{gap:8px}
+kbd{display:inline-block;font:600 13px Nunito,sans-serif;padding:2px 6px;border:1px solid #fff9;border-bottom-width:2px;border-radius:6px;letter-spacing:.5px}
+#action{bottom:49px;padding:12px 20px;gap:10px}
+#action kbd{border-color:#294a3c66}
+#message{bottom:112px;white-space:normal;width:max-content;max-width:90vw;text-align:center;font-size:16px;border-radius:22px}
+[hidden],.touch{display:none!important}
+dialog{background:#fff9e8;color:#234439;border:0;padding:32px;width:min(410px,92vw);border-radius:26px;box-shadow:0 20px 80px #16392c55}
+dialog::backdrop{background:#173a3766;backdrop-filter:blur(6px)}
+h2{font-size:29px;margin-bottom:18px}
+#close{position:absolute;right:20px;top:20px;box-shadow:none;background:#ebeed7;width:38px;height:38px}
+p{line-height:1.5}dl{margin:22px 0}dt,dd{border-top:1px solid #294a3c22;padding:9px 0;margin:0}dt{float:left;clear:left;color:#5e715e}dd{text-align:right}
+#reset{padding:12px 26px;color:#fff9e6;background:#305749;width:100%}
+#loading{position:absolute;top:48%;width:100%;text-align:center;font:26px Fraunces}
+@media(max-width:650px){header{padding:20px 16px}h1{font-size:27px}#emblem{width:36px;height:42px}#title{gap:7px}#zone{font-size:12px}nav{gap:6px}nav button{width:38px;height:38px}#bar{gap:12px;padding:10px 14px;font-size:13px}.hint:nth-child(n+3){display:none}#message{font-size:14px}}
+@media(pointer:coarse){.touch{display:flex!important}.desk{display:none!important}}
+#atlas{width:min(810px,94vw);max-height:92dvh;padding:28px}
+#atlas p{font-size:15px;margin:-6px 0 15px}
+#spread{display:grid;grid-template-columns:1fr 210px;gap:18px;align-items:center}
+#chart{width:100%;height:auto;stroke:none}
+#chart g{cursor:pointer}
+#chart g:hover circle{fill:#b95a39}
+#places{display:grid;gap:3px}
+#places button{justify-content:flex-start;gap:9px;text-align:left;font-size:15px;padding:5px 6px;box-shadow:none}
+#places button:hover{background:#e4eccf}
+#places span{background:#275947;color:white;border-radius:24px;min-width:24px;text-align:center;font-size:14px;line-height:24px}
+#leaveMap{position:absolute;right:18px;top:20px;width:34px;height:34px;box-shadow:none;background:#e8ebd5}
+#way{position:absolute;bottom:28px;left:50%;translate:-50%;white-space:nowrap;padding:11px 20px}
+@media(max-width:680px){#spread{grid-template-columns:1fr;gap:10px}#places{grid-template-columns:1fr 1fr}#places button{font-size:13px;gap:4px;padding:4px 0}#atlas{padding:20px}#chart{max-height:35dvh}#atlas p{font-size:14px}#emblem{display:none}header{padding:15px 12px}nav button{width:35px;height:35px}nav{gap:5px}h1{font-size:25px}#area{font-size:11px}}
+@media(max-height:560px){#bar,#way,#action{bottom:12px}#message{top:70px;bottom:auto}header{padding:12px 16px}h1{font-size:26px}#emblem{height:40px;width:38px}#bar{padding:7px 16px}}
+#musicBox{position:relative}
+#musicBox.on button{color:#fff6db;background:#325f48;outline:1px solid #fff9dcac}
+#mixer{position:absolute;top:100%;right:-48px;opacity:0;visibility:hidden;transition:.2s;padding:12px 0 0;width:169px}
+#musicBox:hover #mixer,#musicBox:focus-within #mixer{visibility:visible;opacity:1}
+#mixer label{display:block;background:#fff9e6;color:#264739;border-radius:16px 16px 0 0;padding:10px 15px 0;font-size:14px;text-align:left}
+#volume{display:block;margin:0;width:100%;padding:8px 14px 14px;border-radius:0 0 16px 16px;accent-color:#326044;background:#fff9e6}
+#extras{position:absolute;right:3%;bottom:max(25px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px}
+#extras button{width:46px;height:46px;padding:0}
+#extras #jump{width:59px;height:59px}
+#jump svg{width:29px;height:29px}
+#bar{gap:17px}
+@media(max-width:910px){#bar .hint:nth-child(n+3){display:none}#bar{bottom:30px;left:18px;translate:0 0}}
+@media(max-width:680px){#extras{flex-direction:column}#bar{font-size:13px;max-width:67vw;white-space:normal;border-radius:20px;bottom:23px}#bar .desk:nth-child(2){display:none}#way{left:10px;translate:0 0;font-size:13px;max-width:76vw}#message{max-width:72vw}#action{font-size:14px;padding:11px 14px}#mixer{right:-84px}nav{gap:4px}header{padding:12px 10px}nav button{width:32px;height:32px}nav svg{width:18px;height:18px}#atlas{max-height:91dvh}}
+@media(max-width:365px){#zone{display:none}h1{font-size:22px}nav{gap:2px}}
+#roam,#outside{position:absolute;left:3%;bottom:27px;padding:12px 19px;font-size:14px}
+#roam[aria-pressed=true],#atlas button[aria-pressed=true]{color:#fff8dc;background:#275947}
+#tabs,#return{display:flex;gap:9px;align-items:center;margin:12px 0}
+#return{justify-content:space-between;font-size:14px}
+#tabs button,#home{padding:8px 15px;background:#e5ead3;box-shadow:none;font-size:14px}
+#atlas h2{margin-bottom:12px}
+#atlas{overflow-y:auto}
+#atlas #distance{font-size:14px}
+#action:not([hidden])~#message{bottom:119px}
+body:has(#action:not([hidden])) #bar,body:has(#way:not([hidden])) #bar{display:none}
+@media(max-width:1030px){#roam,#outside{bottom:91px;left:15px}#way{bottom:22px}}
+@media(max-width:680px){#roam,#outside{bottom:78px;padding:10px 14px;font-size:13px}#action{bottom:22px;left:15px;translate:0 0;font-size:14px;max-width:76vw;white-space:normal}#return{flex-wrap:wrap}#bar{display:none}#message{top:85px;bottom:auto!important}}
+#places.trips{grid-template-columns:1fr}
+.trips>div{display:flex;justify-content:space-between;gap:4px}
+#places.trips button[data-go]{background:#e6ecd1;color:#28543e;padding:4px 10px;font-size:13px}
+#places.trips button:first-child{flex:1;line-height:1.1}
+#places.trips button[data-go]:hover{background:#275947;color:#fff}
+@media(max-width:680px){#tabs button{padding:7px 10px}#tabs{gap:5px}#atlas:has(.trips) #chart{max-height:23dvh}}
+#storybook[aria-pressed=true]{background:#28543e;color:#fff8e1}
+@media(max-width:680px){#extras{gap:6px}#extras button{width:39px;height:39px}#action{max-width:54vw}}
+#company{position:absolute;top:108px;left:3%;z-index:3}
+#choose{padding:8px 14px 8px 12px;gap:8px;color:#fff9e6;background:#183e35dc;border:1px solid #fffae683;font-size:14px;backdrop-filter:blur(9px)}
+#choose svg{width:17px;height:17px}
+#choose svg:last-child{width:13px;transition:.2s}
+#choose[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#cast{background:#fffae9;box-shadow:0 8px 30px #183a3759;padding:8px;border-radius:21px;margin-top:8px;width:232px;max-height:calc(100dvh - 169px);overflow-y:auto}
+#cast button{justify-content:flex-start;background:none;gap:11px;box-shadow:none;width:100%;text-align:left;padding:8px 12px;font:600 17px Fraunces;border-radius:14px}
+#cast button:hover{background:#ebeccd}#cast button[aria-pressed=true]{background:#285643;color:#fff9e6}
+#cast small{display:block;font:600 12px Nunito;opacity:.84}
+#cast i{font:700 13px/26px Nunito;color:#fff9e6;background:#2a8277;width:26px;text-align:center;border-radius:50%}
+#cast button:nth-child(2) i{background:#af4829}#cast button:nth-child(3) i{background:#425381}#cast button:nth-child(4) i{background:#8a5436}#cast button:nth-child(5) i{background:#9b5564}
+@media(max-width:680px),(max-height:560px){#company{top:72px;left:13px}#choose{font-size:13px;padding:6px 10px}#cast{max-height:calc(100dvh - 121px)}#message{top:116px}}
+#tabs{flex-wrap:wrap}#places.trips button:first-child{gap:6px}
+#spread:has(.wonders){grid-template-columns:minmax(0,1fr) 252px}
+#places.wonders>div{align-items:center;padding:5px 0}
+#places.wonders small{display:block;font:600 12px Nunito;color:#51755b;margin-top:4px}
+#places.wonders b{font-size:14px}
+@media(max-width:680px){#spread:has(.wonders){grid-template-columns:1fr}#tabs button{padding:8px 9px;font-size:13px}#places.wonders>div{padding:0}}
+#voyage,#helm,#combat,#vital,#landingInfo{position:absolute;display:flex;align-items:center;gap:8px}
+#voyage,#combat{left:3%;bottom:85px}
+#voyage button,#helm button,#combat button{padding:10px 15px;gap:7px;font-size:14px}
+#voyage #fly,#combat button{background:#224e46ed;color:#fffbdc;border:1px solid #fff9}
+#fly svg{width:20px}#choices{display:flex;gap:5px}
+#vital{left:3%;top:158px;gap:3px;background:#193d37c9;border:1px solid #fff8;padding:5px 13px;border-radius:22px;pointer-events:none}
+#vital svg{fill:#ff7161;stroke:#ffe7a6;width:19px;height:19px}
+#vital svg.lost{fill:#263c3c;stroke:#f1eeca9e}
+#combat{bottom:143px}
+#combat button{background:#6b3750ed}
+#helm{right:3%;bottom:27px}
+#helm button{touch-action:none;user-select:none}
+#landingInfo{left:50%;top:28px;translate:-50% 0;background:#153539ce;border:1px solid #fff8;padding:10px 20px;border-radius:28px;font-size:14px;pointer-events:none}
+#veil{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(#1a263da1,#161929e8);font:600 32px Fraunces;text-align:center;pointer-events:none;opacity:0;transition:.35s;z-index:5}
+#veil small{font:600 16px Nunito;display:block;margin-top:10px}
+body.fallen #veil{opacity:1;pointer-events:all}
+body.stung canvas{filter:sepia(.55) saturate(1.6) hue-rotate(-32deg)}
+#places.trips button[data-walk]{flex:0 0 auto;padding:4px 11px;border-radius:16px;background:#e6ecd1;font-size:13px}
+#places.trips button[data-walk]:hover{background:#275947;color:white}
+#places.trips button:first-child{padding-right:0}#atlas{max-height:92dvh}
+body.soaring #extras,body.soaring #bar,body.soaring #voyage{display:none}
+body.soaring #action{bottom:28px}
+#atlas:has(.trips) #spread{grid-template-columns:minmax(0,1fr) 244px}
+@media(max-width:680px){#atlas:has(.trips) #spread{grid-template-columns:1fr}}
+@media(max-width:1030px){#voyage{bottom:144px;left:15px}#combat{bottom:198px;left:15px}#landingInfo{top:89px}body.soaring #roam{bottom:73px}body.soaring #action{bottom:20px}}
+@media(max-width:680px),(max-height:560px){
+ #vital{top:74px;left:auto;right:15px;padding:5px 9px}
+ #voyage{bottom:129px;left:14px;align-items:flex-start;flex-direction:column-reverse}
+ #combat{bottom:179px;left:14px}body:has(#choices:not([hidden])) #combat{display:none}
+ #choices{flex-direction:column}
+ #voyage button,#combat button,#helm button{font-size:13px;padding:9px 12px}
+ #helm{right:12px;bottom:73px;gap:5px}
+ #landingInfo{top:120px;white-space:nowrap;padding:6px 12px;font-size:13px}
+ body.soaring #message{top:165px;bottom:auto}
+ body.soaring #action{left:50%;translate:-50% 0;max-width:95vw}
+ #atlas #places button:first-child{font-size:14px}
+}
+@media(max-height:480px){#landingInfo{top:65px}#voyage{bottom:62px}#combat{bottom:110px}#roam{bottom:13px}#helm{bottom:14px}body.soaring #roam{bottom:16px}}
+#voyage #ascend{color:#f8ffe5;background:#286657;border:1px solid #fbe296}
+#voyage #sail{background:#fff9e8;color:#275448}
+#voyage #ascend:disabled{opacity:.82}
+#voyage #ascend kbd{padding:1px 5px}
+body.gliding #roam,body.gliding #bar,#voyage:has(#choices:not([hidden])) :is(#ascend,#sail,#wallrun,#hook,#aim,#reel){display:none}
+@media(max-width:680px){#voyage kbd{display:none}#voyage:has(#ascend:not([hidden])){gap:5px}}
+#windline{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+#voyage #reel:active{background:#ffd983}
+#voyage #hook.locked{color:#fef4cf;background:#22554fee;border:1px solid #f7db98}
+#voyage #wallrun{background:#f7dc98;color:#493827}
+#voyage :is(#hook,#wallrun) kbd{padding:1px 5px}
+#voyage #hook:not(.locked){opacity:.8}
+@media(max-width:680px){#voyage{gap:4px}#voyage button{min-height:35px;padding:7px 10px}body:has(#wallrun:not([hidden])) #combat{bottom:342px}}
+@media(max-height:510px){#voyage{flex-direction:row;gap:4px;flex-wrap:wrap;max-width:74vw}#voyage button{padding:6px 9px;font-size:12px}#voyage kbd{display:none}}
+#sight{position:absolute;inset:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse,transparent 45%,#113c413d)}
+#sight svg{width:100%;height:100%;position:absolute;inset:0}
+#sightPath{stroke:#fff1af;stroke-width:2;stroke-dasharray:3 8;filter:drop-shadow(0 1px 2px #123)}
+#pins i,#reticle{position:absolute;left:0;top:0;box-sizing:border-box}
+#pins i{width:10px;height:10px;margin:-5px;border:2px solid #ffe6a5;border-radius:2px;background:#1e4844d6;box-shadow:0 0 0 1px #18483797,0 0 8px #fff9bd}
+#reticle{margin:-18px;width:36px;height:36px;border:1.6px solid #fff8de;border-radius:50%;filter:drop-shadow(0 1px 2px #16312e)}
+#reticle:before,#reticle:after{content:"";position:absolute;inset:-5px 15px;border-block:9px solid #fff}
+#reticle:after{transform:rotate(90deg)}
+#reticle.ready{border:3px solid #8affcf;background:#7ffacf38;box-shadow:0 0 15px #afffb9}
+#aimHint{position:absolute;bottom:23%;left:50%;translate:-50% 0;background:#153e37ed;color:#fff6d9;border:1px solid #ebd790;border-radius:24px;padding:8px 18px;white-space:nowrap;font-size:14px}
+#voyage #aim{padding:10px;color:#245744;border:1px solid #ffeec2}
+#voyage #aim[aria-pressed=true]{background:#22544a;color:#fff4c6}
+body.aiming canvas{cursor:crosshair}
+body.aiming :is(#trail,#bar,#action,#voyage button:not(#aim),#message,#roam){display:none!important}
+@media(max-width:680px){#voyage #aim{padding:6px 10px}#aimHint{bottom:16%;font-size:12px;max-width:82vw;text-align:center;white-space:normal}#voyage{max-height:50vh;flex-wrap:wrap}body.fighting #voyage{bottom:210px}}
+</style>
+<link rel="stylesheet" href="battle.css">
+<link rel="stylesheet" href="journal.css">
+</head>
+<body>
+<canvas aria-label="Walk in Mossvale"></canvas>
+<div id="sight" hidden><svg aria-hidden="true"><path id="sightPath"/></svg><div id="pins"></div><div id="reticle"></div><div id="aimHint"></div></div>
+<svg id="windline" aria-hidden="true" style="display:none">
+ <g id="cord" fill="none" stroke-linecap="round">
+  <path stroke="#17403e" stroke-width="5"/>
+  <path stroke="#ffdf92" stroke-width="2.6"/>
+  <path stroke="#fffde4" stroke-width="2.4" stroke-dasharray="2 17"/>
+ </g>
+ <g id="latch" stroke-linejoin="round">
+  <path d="M0 -12 9 0 0 12 -9 0Z" fill="#214942bf" stroke="#fff2b2" stroke-width="1.6"/>
+  <path d="M0 -5 3.5 0 0 5 -3.5 0Z" fill="#a1ffed"/>
+  <path d="M-14 -3V3M14 -3V3" stroke="#ffe7aa" stroke-width="2"/>
+ </g>
+</svg>
+<div id="loading">Growing the forest…</div>
+<header>
+<div id="title">
+<svg id="emblem" viewBox="0 0 60 64" stroke-width="2"><path d="M14 51C-3 35 10 13 29 4Q54 16 53 35Q53 51 30 60Q21 57 14 51Z" fill="#294f40a6" stroke-width="2.4"/><path d="M28 52Q25 34 38 22M28 44L17 33M29 40L43 35"/><g fill="currentColor" stroke="none"><path d="M30 34Q26 19 44 16Q44 30 30 34M26 42Q13 41 14 28Q26 29 26 42M30 47Q34 36 46 37Q42 49 30 47"/><circle cx="23" cy="22" r="2.5"/></g></svg>
+<div><h1>Mossvale</h1><div id="zone"><svg style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10A8 8 0 1 1 20 10Z"/><circle cx="12" cy="10" r="2.6"/></svg><span id="area">Liberty Spring</span></div></div></div>
+<nav>
+<div id="musicBox"><button id="music" aria-label="Play music" title="Play music" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v12M9 9l11-3"/><ellipse cx="6" cy="17.5" rx="3.2" ry="2.65" fill="currentColor"/><ellipse cx="17" cy="15.5" rx="3.2" ry="2.65" fill="currentColor"/></svg></button><div id="mixer"><label for="volume">Music volume</label><input type="range" id="volume" aria-label="Music volume" min="0" max="100" value="43"></div></div>
+<button id="map" title="Village map (M)" aria-label="Village map"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6 3V5"/></svg></button>
+<button id="sound" title="Turn on forest sounds" aria-label="Turn on forest sounds"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M16 10l5 5m0-5-5 5"/></svg></button>
+<button id="light" title="Switch to dusk" aria-label="Switch to dusk"><svg viewBox="0 0 24 24"><path id="sky" d="M20.7 14A9 9 0 0 1 10 3.3A9.1 9.1 0 1 0 20.7 14Z"/></svg></button>
+<button id="help" title="Walking guide" aria-label="Walking guide"><svg viewBox="0 0 24 24"><path d="M7.8 8a4.2 4.2 0 1 1 6.3 3.6q-2.1.9-2.1 3.1M12 19h.01" stroke-width="2.6"/></svg></button>
+</nav></header>
+<div id="company"><button id="choose" aria-controls="cast" aria-expanded="false" title="Choose a character (1–5)"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg><span id="current">Hammie</span><svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></button><div id="cast" hidden></div></div>
+<div id="extras"><button id="storybook" title="Switch to exploration camera (C)" aria-pressed="true" aria-label="Storybook camera"><svg viewBox="0 0 24 24"><path d="M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg></button><button id="portrait" title="Toggle close-up camera" aria-label="Toggle close-up camera"><svg viewBox="0 0 24 24"><path d="M3 9V6h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="12.5" r="4"/></svg></button><button id="wave" title="Wave (G)" aria-label="Wave"><svg viewBox="0 0 24 24"><path d="M8 13 4.7 6.6a1.4 1.4 0 0 1 2.5-1.3l3 5.4L7 3.8a1.4 1.4 0 0 1 2.6-1.1l3.2 7-2.1-5.6a1.4 1.4 0 0 1 2.6-1l2.4 6.1-.8-3.1a1.3 1.3 0 0 1 2.5-.7l2.2 7.4c1.5 6.7-5.6 11.3-11.1 7.1L2 13.6a1.5 1.5 0 0 1 2-2.2l4 2.9M20 3l2 5M3 19l2 2" stroke-width="1.5"/></svg></button><button id="jump"  title="Jump (Space)" aria-label="Jump"><svg viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="2"/><path d="m4 7 5 3 5-1 6-4m-8 5-2 4 6 1 2 4m-8-5-4 3-3-2M6 22h11"/></svg></button></div>
+<div id="bar"><div class="hint desk"><kbd>Space</kbd> Jump</div><div class="hint desk"><kbd>W A S D</kbd> Walk</div><div class="hint desk"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v3"/></svg>Drag to look</div><div class="hint desk">Scroll to zoom</div><div class="hint desk"><kbd>M</kbd> Map</div><div class="touch">Tap to walk · Drag to look · Pinch to zoom</div></div>
+<section id="voyage">
+ <button id="fly" aria-expanded="false" aria-controls="choices"><svg viewBox="0 0 24 24"><path d="M2 18C4 6 11 5 22 4l-4 6-7 2 5 1-4 4-6 1-3 3"/></svg>Fly</button>
+ <button id="sail" title="Open or fold the glider · Space in the air"><svg viewBox="0 0 24 24"><path d="M2 11 12 5l10 6-10-1ZM4 12l8 6 8-6m-8-2v8"/></svg><span>Glide</span></button>
+ <button id="aim" aria-pressed="false" title="Aim manually · Y or hold right mouse"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/></svg>Aim</button>
+ <button id="hook" title="Grapple the gold diamond · Z"><kbd>Z</kbd><span>Hook</span></button>
+ <button id="reel" hidden title="Hold to shorten the rope · Shift" style="touch-action:none">Reel in</button>
+ <button id="wallrun" hidden title="Run along a wall or catch its edge · V"><kbd>V</kbd><span>Wall run</span></button>
+ <button id="ascend" hidden><kbd>R</kbd><span>Climb</span></button>
+ <div id="choices" hidden><button id="whale">Sky whale</button><button id="ship">Airship</button></div>
+</section>
+<div id="trail" hidden></div>
+<div id="vital" role="img"></div>
+<div id="floaters" aria-hidden="true"></div>
+<button id="hunt" title="Guardian hunts (H)"><svg viewBox="0 0 24 24"><path d="M12 1L21 9L12 23L3 9ZM3 9H21M12 1L9 9L12 23L15 9Z"/></svg><span id="count">0</span> Hunts</button>
+<div id="boss" hidden><span id="bossName"></span><span id="bossHp"></span><div id="bossTrack"><div id="health"></div></div><div id="intent"></div></div>
+<div id="combat" hidden></div>
+<div id="landingInfo" hidden></div>
+<div id="helm" hidden><button id="seek" title="Fly to the next floating garden (T)">To isle</button><button id="rise">Rise</button><button id="sink">Dive</button></div>
+<div id="veil" aria-hidden="true"><div>Out of hearts<small>Returning to Liberty Spring…</small></div></div>
+<button id="outside" hidden>Exit building</button><button id="roam" aria-pressed="false" title="Walk forward until stopped (F)">Keep walking</button>
+<button id="action" hidden><kbd class="desk">E</kbd><span></span></button>
+<div id="message" role="status" hidden></div>
+<dialog><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+<h2>Walking guide</h2>
+<p>Press P to toggle Explore mode, where monsters stay away. Open Pack (I) for gear, skills, quests and travel. Meet Mira, Fern and Iris for quests. Press B for portal travel. The Bloomway gate is west of the wagon at the western bridge.</p>
+<p>Hold the right mouse button, point at a highlighted diamond or roof, then release. Or press Y or tap Aim and select your target. Escape cancels. While swinging, hold Shift to shorten the rope, use Space to glide, or aim again to transfer directly to another anchor.</p>
+<p>Try Tower run in Travel (B). Turn toward a gold diamond and press Z to swing. Steer with WASD, then press Z to release and aim for the next anchor. Press V beside a wall to run along it. Jump to kick away. Hold Shift while falling toward a ledge to catch it, then Space to climb or Q to drop.</p>
+<p>Choose Canopy run in Travel (B). Press R beside a trunk or building to climb. Run along the moss and jump to a roof with Shift and Space. Press Space again in midair to glide. Steer with WASD or drag, use R for lift, Q to dive and Space to fold the wings.</p>
+<p>Jump with Space while moving towards a barrel or crate. Use the two crates to reach the wagon roof. You can also tap a nearby crate top.</p>
+<p>Press B to visit a village like Snowbell. Talk to a villager with E, then choose Pack → Quests → Visit trail. Watch for hidden caves. A discovered dungeon stays in Travel.</p>
+<p>Follow the mushroom path to the stone hand. Jump between rocks or climb the arm with E. The blue and orange gates take you into dungeons. Activate the side seals in order, then use the north gate. The first boss victory in each dungeon awards rare equipment.</p><p>Click a map name or pin to teleport. The Walk buttons start a guided walk. Open Wonders for treehouses, boarding points and floating islands. Press E near a landmark or tap its prompt. Climb at the central tree, walk left or right, then use E to descend. Walk up to a cabin door to enter. Exit the room to return to the same platform.</p><p>Press G or tap the hand to smile and wave. Tap your traveler’s name or press 1–5 to change characters. Use the camera button for a portrait. Switch back to the original explorer with 5.</p><p>Press C or tap the book to switch between the storybook view and a closer exploration camera. Open the map with M or the folded map button. Choose Nearby for new villages and castles as you explore. Press E to chat or pet an animal. Interact again to let it go. At a doorway, press E or tap Enter. Walk to start the music. Use the note to pause or adjust the volume.</p>
+<p>Choose Fly outdoors. Use WASD and drag to steer, Space to rise and Q to dive. T guides you to an isle. E lands on the nearest platform or safe ground. Take off again with Fly. Press F or tap Cruise to move continuously. Hold Shift to fly faster. Shift + E lands on the ground below a platform.</p>
+<p>Choose Hunts (H) to challenge a guardian. In the wild, hold J to attack, K for magic, L to dodge and X to repel. You automatically aim at the nearest monster within 19 metres. Move out of red circles or dodge just before impact. Defeat restores you at Liberty Spring with all earned shards.</p>
+<dl><dt>Walk</dt><dd>WASD or arrow keys</dd><dt>Run</dt><dd>Hold Shift</dd><dt>Keep walking</dt><dd>F · drag to steer</dd><dt>Exit building</dt><dd>Esc or Exit building</dd><dt>Jump</dt><dd>Space or jump button</dd><dt>Close-up</dt><dd>Camera button</dd><dt>Walk to a spot</dt><dd>Click or tap</dd><dt>Look around</dt><dd>Drag</dd><dt>Zoom</dt><dd>Scroll or pinch</dd><dt>Interact nearby</dt><dd>E or tap the prompt</dd></dl>
+<button id="reset">Return to the spring</button></dialog>
+<button id="way" hidden aria-label="Stop walking"></button>
+<dialog id="atlas" aria-label="Village map">
+<button id="leaveMap" aria-label="Close map"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+<h2>Travel map</h2><div id="tabs"><button id="local">Village</button><button id="far">The valley</button><button id="wild">Nearby</button><button id="wonders">Wonders</button></div>
+<p>Select a name or pin to teleport. The red dot marks your spot.</p>
+<div id="spread"><svg id="chart" viewBox="0 0 560 450"></svg><div id="places"></div></div><div id="return"><span id="distance"></span><button id="home">Return to spring</button></div>
+</dialog>
+<dialog id="hunts" aria-labelledby="huntTitle">
+ <h2 id="huntTitle">Guardian hunts</h2><div id="stat"></div><div id="spoils" hidden></div>
+ <div id="cards"></div>
+ <div id="tactic"></div>
+ <p>Choose a guardian to start a fresh fight at full health. Hold <b>J</b> for a three-hit combo, cast <b>K</b> for magic, dodge with <b>L</b> or repel with <b>X</b>. Aim is automatic. Dodge as the red circle fills. Switch heroes with <b>1–5</b>.</p>
+ <p id="memory"></p>
+ <div id="huntActions"><button id="retire"></button><button id="continue">Close</button></div>
+</dialog>
+<script type="module"  src="world.js"></script>
+</body></html>
