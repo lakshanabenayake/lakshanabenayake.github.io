@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SkyBound · Connection check</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100dvh;display:grid;place-items:center;color:#fff;background:linear-gradient(120deg,#06132bed,#092756a3),url(./skyline.png) center/cover #102a54;font:16px/1.5 system-ui,sans-serif}
+    main{width:min(430px,92vw);padding:30px;background:#091b39ed;border:1px solid #97d2ff60;border-radius:16px}
+    b{font:bold italic 16px system-ui;letter-spacing:2px;color:#ffbf38}
+    h1{font:900 italic 32px/1 system-ui;margin:20px 0}
+    p{color:#c0dcff}
+    button,a{display:block;font:bold 16px system-ui;padding:14px;text-align:center;border:0;border-radius:8px;color:#0a1d3f;background:#ffc344;width:100%;cursor:pointer}
+    button:disabled{opacity:.6}
+    a{color:#89dfff;background:transparent}
+    output{display:block;white-space:pre-line;padding-bottom:12px;font-variant-numeric:tabular-nums}
+  </style>
+</head>
+<body>
+<main>
+  <b>SKYBOUND / 1 VS 1</b>
+  <h1>Connection check</h1>
+  <p>Test private rooms without loading the 3D game. This opens two temporary seats, checks the match clock and closes the room.</p>
+  <output aria-live="polite" id="result"></output>
+  <button id="run">Test connection</button>
+  <a href="./">Play SkyBound ↗</a>
+</main>
+<script type="module">
+  const site='https://skybound-skyline-run.lakshan-aben-0534.chatgpt.site'
+  const endpoint=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
+  const output=document.querySelector('output'),button=document.querySelector('button')
+  button.onclick=async()=>{
+    button.disabled=true
+    const seat=()=>crypto.randomUUID().replaceAll('-','')
+    const host=seat(),friend=seat()
+    let code
+    async function request(op,key,fields={}){
+      const response=await fetch(endpoint,{method:'POST',body:JSON.stringify({op,key,code,...fields}),signal:AbortSignal.timeout(6000)})
+      const result=await response.json()
+      if(!response.ok)throw Error('Room service returned '+response.status)
+      return result
+    }
+    output.textContent='Opening a private room…'
+    try{
+      code=(await request('create',host,{name:'Test A'})).code
+      const joined=await request('join',friend,{name:'Test B'})
+      if(joined.id!==2||joined.names.length!==2)throw Error('Second seat unavailable')
+      output.textContent='Two seats connected. Checking round trips…'
+      const times=[]
+      let tick=joined.tick
+      for(let seq=1;seq<=3;seq++){
+        await new Promise(done=>setTimeout(done,120))
+        const t=performance.now()
+        const [a,b]=await Promise.all([host,friend].map(key=>request('sync',key,{seq})))
+        times.push(Math.round(performance.now()-t))
+        if(a.id!==1||b.id!==2||Math.max(a.tick,b.tick)<=tick)throw Error('Clock did not advance')
+        tick=Math.max(a.tick,b.tick)
+      }
+      output.textContent='Both seats synced · Match clock running\nMedian paired round trip '+times.sort((a,b)=>a-b)[1]+' ms'
+    }catch(error){
+      output.textContent='Connection failed. '+error.message
+    }finally{
+      if(code){
+        try{await request('leave',host);output.textContent+='\nTest room closed.'}
+        catch{output.textContent+='\nTest room will expire automatically.'}
+      }
+      button.disabled=false
+    }
+  }
+</script>
+</body>
+</html>
