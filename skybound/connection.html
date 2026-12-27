@@ -21,23 +21,29 @@
 <main>
   <b>SKYBOUND / 1 VS 1</b>
   <h1>Connection check</h1>
-  <p>Test private rooms without loading the 3D game. This opens two temporary seats, compares persistent WebSockets with HTTPS and closes the room.</p>
+  <p>Test private rooms without loading the 3D game. This opens two temporary seats, checks the active region and compares paired updates over WebSockets and HTTPS. The target is below 100 ms.</p>
   <output aria-live="polite" id="result"></output>
   <button id="run">Test connection</button>
-  <a href="./">Play SkyBound ↗</a>
+  <a href="./">Play SkyBound</a>
 </main>
 <script type="module">
+  import {fastest,loadRegions} from './regions.js'
   const site='https://skybound-skyline-run.lakshan-aben-0534.chatgpt.site'
-  const endpoint=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
+  const api=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
   const output=document.querySelector('output'),button=document.querySelector('button')
   button.onclick=async()=>{
     button.disabled=true
+    let endpoint=api
     const seat=()=>crypto.randomUUID().replaceAll('-','')
     const host=seat(),friend=seat()
     let code
-    async function request(op,key,fields={}){
+    async function request(op,key,fields={},retry=3){
       const response=await fetch(endpoint,{method:'POST',body:JSON.stringify({op,key,code,...fields}),signal:AbortSignal.timeout(6000)})
       const result=await response.json()
+      if(response.status===503 && retry){
+        await new Promise(done=>setTimeout(done,500))
+        return request(op,key,fields,retry-1)
+      }
       if(!response.ok)throw Error('Room service returned '+response.status)
       return result
     }
@@ -60,41 +66,51 @@
               if(data.reply!==seq||data.error)fail(Error('Unexpected response'))
               else ok(data)
             }
-            ws.send(JSON.stringify({op:'sync',code,key,seq,input:{x:0,z:0,yaw:0}}))
+            ws.send(JSON.stringify({op:'sync',regional:true,code,key,seq,input:{x:0,z:0,yaw:0}}))
           }))
         }
       })
     }
     output.textContent='Opening a private room…'
     try{
+      const picked=await fastest(await loadRegions(api))
+      endpoint=picked?.url||api
       code=(await request('create',host,{name:'Test A'})).code
       const joined=await request('join',friend,{name:'Test B'})
       if(joined.id!==2||joined.names.length!==2)throw Error('Second seat unavailable')
       output.textContent='Two seats connected. Checking round trips…'
       let seq=0,tick=joined.tick
-      async function measure(pair){
-        const times=[]
-        for(let i=0;i<3;i++){
-          await new Promise(done=>setTimeout(done,140))
+      async function measure(pair,count,warmup=0){
+        const times=[], regions=new Set()
+        let fast=0
+        for(let i=-warmup;i<count;i++){
+          await new Promise(done=>setTimeout(done,60))
           const t=performance.now()
           seq++
           const [a,b]=await Promise.all(pair.map(fn=>fn(seq)))
-          times.push(Math.round(performance.now()-t))
+          const duration=Math.round(performance.now()-t)
           if(a.id!==1||b.id!==2||Math.max(a.tick,b.tick)<=tick)throw Error('Clock did not advance')
           tick=Math.max(a.tick,b.tick)
+          if(i<0)continue
+          times.push(duration)
+          for(const s of [a,b])if(s.region)regions.add(s.region==='Auto'?'Shared host':s.region)
+          if(['edge','dedicated'].includes(a.route)&&a.route===b.route)fast++
+          output.textContent='Testing '+(warmup?'WebSocket':'HTTPS')+' · '+(i+1)+' / '+count
         }
-        return times.sort((a,b)=>a-b)[1]
+        times.sort((a,b)=>a-b)
+        return {median:times[Math.floor(times.length/2)],p95:times[Math.ceil(times.length*.95)-1],fast,region:[...regions].join(' / ')}
       }
       let ws
-      try{ws=await measure(await Promise.all([host,friend].map(connect)))}catch{}
+      try{ws=await measure(await Promise.all([host,friend].map(connect)),15,3)}catch{}
       for(const socket of sockets)socket.close()
-      const label=ws!==undefined?'WebSocket · '+ws+' ms':'WebSocket unavailable · using HTTPS'
+      const label=ws?('WebSocket · '+ws.median+' ms median · '+ws.p95+' ms p95\n'+(ws.region||'Local')+' · '+ws.fast+'/15 regional pairs'):'WebSocket unavailable · using HTTPS'
       output.textContent=label+'\nChecking HTTPS…'
-      const http=await measure([host,friend].map(key=>seq=>request('sync',key,{seq,input:{x:0,z:0,yaw:0}})))
-      output.textContent='Both seats synced · Clock running\nMedian paired round trips\n'+label+'\nHTTPS · '+http+' ms'
+      const http=await measure([host,friend].map(key=>seq=>request('sync',key,{seq,input:{x:0,z:0,yaw:0}})),3)
+      output.textContent='Both seats synced · Clock running\n'+label+'\nHTTPS · '+http.median+' ms median'
     }catch(error){
       output.textContent='Connection failed. '+error.message
     }finally{
+      for(const socket of sockets)socket.close()
       if(code){
         try{await request('leave',host);output.textContent+='\nTest room closed.'}
         catch{output.textContent+='\nTest room will expire automatically.'}
