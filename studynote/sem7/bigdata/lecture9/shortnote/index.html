@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lecture 9 — Apache Spark Short Note | Study Notes</title><meta name="description" content="Quick revision of Apache Spark Lab 03 with annotated Scala and PySpark code, partition diagrams and lazy evaluation."><meta name="theme-color" content="#ffffff"><link rel="canonical" href="https://lakshanabenayake.github.io/studynote/sem7/bigdata/lecture9/shortnote/">
+<script src="../../../../theme.js?v=1"></script><link rel="stylesheet" href="../../../../style.css?v=2">
+<style>
+:root{--lesson-sans:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+body{font-family:var(--lesson-sans)}
+.reading{max-width:1170px;grid-template-columns:minmax(0,760px) minmax(180px,220px);gap:52px;padding-top:34px}
+.lesson{font-size:16px;line-height:1.75;color:var(--ink);font-family:var(--lesson-sans);min-width:0}
+.lesson h1,.lesson h2,.lesson h3{font-family:inherit;font-weight:650;letter-spacing:-.025em;color:var(--ink)}
+.lesson h1{font-size:clamp(29px,4vw,37px);line-height:1.25}.lesson h2{font-size:clamp(22px,3vw,26px);line-height:1.35;margin:0 0 12px}
+.lesson h3{font-size:19px;line-height:1.45;margin:23px 0 9px}.lesson p{margin:0 0 14px}.lesson .intro{font-size:16px;line-height:1.75;margin:16px 0 23px;color:var(--body)}
+.lesson section{padding-top:25px;margin-top:30px}.lesson .eyebrow{font:600 12px/1.5 var(--lesson-sans);letter-spacing:.035em;color:var(--muted)}
+.lesson ul{margin:8px 0 17px;padding-left:24px}.lesson li{margin:5px 0}.lesson strong{font-weight:650}
+.lesson .diagram,.demo{border:1px solid var(--line);border-radius:12px;padding:18px;margin:18px 0 22px;min-width:0}
+.lesson .diagram h3,.demo h3{font-size:16px;margin:0 0 13px;letter-spacing:0}
+.lesson figcaption,.note{color:var(--muted);font-size:13px;line-height:1.6;margin:10px 0 0}
+.lesson .block{border-radius:8px;min-height:0;padding:12px 10px;font-size:14px;overflow-wrap:anywhere}
+.flowline{display:flex;align-items:stretch;gap:8px}.flowline .block{flex:1;min-width:0}.flowline .arrow{flex:none}
+.key-point{border-left:3px solid var(--blue);background:var(--pale);border-radius:0 8px 8px 0;padding:12px 16px;margin:16px 0}
+.lesson table{font-size:14px}.lesson th{font:650 13px/1.55 var(--lesson-sans)}.lesson td,.lesson th{padding:10px 12px 10px 5px}
+.lesson pre{border:1px solid var(--line);border-radius:9px;font:13px/1.7 var(--mono);margin:12px 0;padding:14px 16px}.lesson pre code{font:inherit;color:var(--ink)}
+.code-label{font:600 12px var(--lesson-sans);color:var(--muted);margin:12px 0 -7px!important}.codegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.codegrid>div{min-width:0}
+.demo-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.demo button,.print{font:550 14px var(--lesson-sans);border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);padding:9px 14px;min-height:42px;cursor:pointer}.demo button:disabled{opacity:.55;cursor:default}.demo button.primary{background:var(--solid-teal);color:white;border-color:var(--solid-teal);flex:1}
+#values{font:650 22px/1.5 var(--mono);color:var(--ink);overflow-wrap:anywhere;padding:13px;background:var(--pale);border-radius:8px;margin:8px 0}.stage-label{font-size:13px;font-weight:650;color:var(--teal)}
+.lesson details{border:1px solid var(--line);border-radius:8px;padding:11px 14px;margin:9px 0}.lesson summary{font-weight:600;cursor:pointer}.lesson details p{margin:10px 0 0}.lesson-nav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border-top:1px solid var(--line);margin-top:30px;padding-top:18px}.lesson .intro,.lesson .key-point{max-width:none}
+@media(max-width:900px){.reading{grid-template-columns:minmax(0,1fr);gap:0;padding-top:24px}}
+@media(max-width:600px){.flowline{flex-direction:column}.flowline .arrow{height:20px;transform:rotate(90deg)}.codegrid{grid-template-columns:1fr}.lesson .diagram,.demo{padding:14px}}
+@media print{.demo-actions,.lesson-nav{display:none}.reading{display:block}.lesson{font-size:11pt}.lesson h1{font-size:24pt}.lesson h2{font-size:17pt}.lesson details{break-inside:avoid}}
+</style></head>
+<body><a class="skip" href="#main">Skip to content</a><header><div class="header-inner"><a class="brand" href="../../../../">Study Notes.</a><span class="header-module">IN 4411 / Big Data Analytics</span></div></header>
+<main class="reading" id="main"><article class="lesson" aria-labelledby="lecture-title">
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../../">Study Notes</a><span class="sep" aria-hidden="true">/</span><a href="../../../">Semester 7</a><span class="sep" aria-hidden="true">/</span><a href="../../">Big Data Analytics</a><span class="sep" aria-hidden="true">/</span><a href="../">Lecture 9</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">Short note</span></nav>
+<p class="eyebrow">IN 4411 / Lecture 09 · Lab 03</p><h1 id="lecture-title">Apache Spark — installation and introduction</h1><p class="intro">Short revision note. Learn what each line of code does and how RDDs, transformations, actions and DataFrames fit together.</p>
+<p>In <a href="../../lecture6/">Lecture 6</a> we learned how to divide big data work across processors; in <a href="../../lecture8/">Lecture 8</a> we saw Spark as a stream-processing engine. Here we use a local Spark application to practise the same processing ideas.</p>
+
+<section id="setup"><h2>1. Set up Spark</h2><p>Traditional PySpark sends commands from Python to the Spark JVM through Py4J. Scala runs on the JVM directly. Install a compatible JDK, Python, Spark and PySpark; keep Spark and PySpark versions aligned.</p>
+<figure class="diagram"><div class="flowline"><div class="block blue">Python / Scala<small>Your code</small></div><span class="arrow" aria-hidden="true">→</span><div class="block">Spark APIs<small>PySpark uses Py4J</small></div><span class="arrow" aria-hidden="true">→</span><div class="block teal">Spark engine<small>JVM</small></div></div><figcaption>The language you use is separate from the processing engine.</figcaption></figure>
+<p class="code-label">Windows Command Prompt — example setup</p><pre><code>python -m venv spark-lab-env
+spark-lab-env\Scripts\activate
+python -m pip install pyspark
+python -m pip show pyspark</code></pre>
+<p><strong>Virtual environment:</strong> isolates Python dependencies. Use the exact compatible version specified for your installed Spark when working from the lab sheet. <code>JAVA_HOME</code> locates Java, <code>SPARK_HOME</code> locates Spark, and <code>PATH</code> lets the shell find their commands. <code>PYSPARK_PYTHON</code> selects the Python interpreter for workers; <code>PYSPARK_DRIVER_PYTHON</code> selects the driver interpreter.</p>
+</section>
+
+<section id="session"><h2>2. Create a Spark application</h2>
+<p class="code-label">PySpark</p><pre><code>from pyspark.sql import SparkSession
+
+spark = (SparkSession.builder
+    .appName("SparkInstallationTest")
+    .master("local[*]")
+    .getOrCreate())
+sc = spark.sparkContext</code></pre>
+<div class="table-wrap"><table><thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td><code>appName()</code></td><td>Name the application.</td></tr><tr><td><code>master("local[*]")</code></td><td>Use available logical CPU cores on your computer.</td></tr><tr><td><code>getOrCreate()</code></td><td>Get an existing suitable session or create one.</td></tr><tr><td><code>spark.sparkContext</code></td><td>Access the context for RDD operations.</td></tr></tbody></table></div>
+<div class="key-point"><strong>SparkSession vs SparkContext:</strong> <code>spark</code> is the high-level entry point for DataFrames and SQL; <code>sc</code> is the lower-level entry point for RDDs. Local mode does not create a multi-machine cluster.</div>
+<p>Check <code>spark.version</code> and <code>sc.master</code>. The Spark Web UI (usually <code>localhost:4040</code> while running) shows jobs, stages and executors. In <code>spark-shell</code> (Scala) and <code>pyspark</code> (Python), <code>spark</code> and <code>sc</code> are already available. Call <code>spark.stop()</code> when finished.</p></section>
+
+<section id="rdds"><h2>3. Create and transform an RDD</h2>
+<p>An <strong>RDD (Resilient Distributed Dataset)</strong> is an immutable collection split into partitions so Spark can process them in parallel and recompute lost partitions from lineage.</p>
+<div class="codegrid"><div><p class="code-label">Scala</p><pre><code>val lines = sc.textFile("README.md")
+val upper = lines.map(
+  line =&gt; line.toUpperCase)
+upper.take(11).foreach(println)</code></pre></div><div><p class="code-label">PySpark</p><pre><code>lines = sc.textFile("README.md")
+upper = lines.map(
+    lambda line: line.upper())
+for line in upper.take(11):
+    print(line)</code></pre></div></div>
+<p><code>textFile()</code> defines an RDD with one string per line. <code>map()</code> applies a function to each element and creates a new RDD; the original stays unchanged. <code>take(11)</code> returns up to 11 elements to the driver. The loop or Scala <code>foreach(println)</code> prints the returned local collection.</p>
+<figure class="diagram"><div class="flowline"><div class="block blue">"Apache Spark"<small>Original RDD</small></div><span class="arrow" aria-hidden="true">→</span><div class="block">map<small>Convert to uppercase</small></div><span class="arrow" aria-hidden="true">→</span><div class="block teal">"APACHE SPARK"<small>New RDD</small></div></div></figure>
+<h3>Create an RDD from a collection</h3>
+<pre><code># PySpark
+rdd = sc.parallelize([1, 2, 3, 4, 5], 3)
+rdd.getNumPartitions()  # 3</code></pre>
+<figure class="diagram"><div class="nodegrid"><div class="block blue">Partition 1<small>[1]</small></div><div class="block blue">Partition 2<small>[2, 3]</small></div><div class="block blue">Partition 3<small>[4, 5]</small></div></div><figcaption>Illustrative partition distribution. Three partitions does not mean three computers; some partitions can even be empty.</figcaption></figure></section>
+
+<section id="lazy"><h2>4. Transformations, actions and lazy evaluation</h2>
+<p><strong>Transformations</strong> such as <code>map()</code> and <code>filter()</code> record a computation plan (lineage). An <strong>action</strong> such as <code>collect()</code>, <code>take()</code> or <code>count()</code> triggers the computation needed for its result.</p>
+<pre><code>rdd = sc.parallelize([1, 2, 3, 4, 5])
+even = rdd.filter(lambda x: x % 2 == 0)
+squared = even.map(lambda x: x * x)
+result = squared.collect()
+print(result)  # [4, 16]</code></pre>
+<div class="demo" aria-labelledby="demo-title"><h3 id="demo-title">Try it: walk through Spark execution</h3><div id="stage-label" class="stage-label">Source · RDD defined</div><div id="values">[1, 2, 3, 4, 5]</div><p id="stage-explanation" aria-live="polite">The local collection defines a partitioned RDD. No action has been called.</p><div class="demo-actions"><button type="button" id="reset" disabled>Reset</button><button type="button" id="next" class="primary">Next statement →</button></div><p class="note">Before the action, the displayed values represent the logical contents, not already computed output.</p></div>
+<div class="key-point"><strong>Why not always use collect()?</strong> It returns all elements to the driver and may exhaust its memory. Use <code>take(n)</code> when only a few examples are needed.</div></section>
+
+<section id="dataframes"><h2>5. Convert an RDD into a DataFrame</h2>
+<p>An RDD stores elements. A <strong>DataFrame</strong> represents structured data with named columns and a schema, so Spark can optimise structured queries.</p>
+<div class="codegrid"><div><p class="code-label">Scala</p><pre><code>import spark.implicits._
+val numbers = sc.parallelize(
+  Array(1, 2, 3))
+val df = numbers.toDF("id")
+df.show()
+df.printSchema()</code></pre></div><div><p class="code-label">PySpark</p><pre><code>numbers = sc.parallelize([1, 2, 3])
+df = numbers.map(
+    lambda x: (x,)).toDF(["id"])
+df.show()
+df.printSchema()</code></pre></div></div>
+<figure class="diagram"><div class="flowline"><div class="block blue">RDD<small>1, 2, 3</small></div><span class="arrow" aria-hidden="true">→</span><div class="block">toDF()<small>Assign column name</small></div><span class="arrow" aria-hidden="true">→</span><div class="block teal">DataFrame<small>id: 1, 2, 3</small></div></div></figure>
+<p><code>toDF()</code> names the column <code>id</code>. Python uses a one-element tuple <code>(x,)</code> to describe each row. <code>show()</code> is an action (displays up to 20 rows by default); <code>printSchema()</code> displays column names, types and nullability. Schema inference may differ between languages and input types.</p></section>
+
+<section id="revision"><h2>6. Quick revision</h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">Method</th><th scope="col">Purpose</th></tr></thead><tbody>
+<tr><td><code>textFile()</code> / <code>parallelize()</code></td><td>Create an RDD.</td></tr>
+<tr><td><code>map()</code> / <code>filter()</code></td><td>Transform / select elements lazily.</td></tr>
+<tr><td><code>take(n)</code> / <code>collect()</code> / <code>count()</code></td><td>Actions: retrieve some, retrieve all, or count.</td></tr>
+<tr><td><code>getNumPartitions()</code></td><td>Inspect partition count.</td></tr>
+<tr><td><code>toDF()</code> / <code>show()</code> / <code>printSchema()</code></td><td>Convert to structured data, display rows, inspect schema.</td></tr>
+</tbody></table></div>
+<div class="key-point"><strong>Remember the flow:</strong> Initialise Spark → create an RDD → define transformations → call an action → Spark processes the required partitions → receive results.</div>
+<h3>Check your understanding</h3>
+<details><summary>Does map() execute the whole RDD immediately?</summary><p>No. It defines a new RDD and its lineage. An action triggers the work needed for its result.</p></details>
+<details><summary>If my RDD has eight partitions and five items, is that an error?</summary><p>No. Partitions represent units of data processing; some can be empty.</p></details>
+<details><summary>Why can collect() cause a driver memory problem?</summary><p>Every element is transferred to the driver, rather than only a small sample.</p></details>
+<p class="note">Based on the Lab 03 walkthrough in the chat. Code examples are for revision; adjust file paths and installed versions to match your lab environment.</p>
+</section>
+<nav class="lesson-nav" aria-label="Lecture navigation"><a href="../">← Lecture 9</a><a href="../../">All Big Data Analytics lectures</a></nav></article>
+<aside class="toc" aria-label="Table of contents"><strong>On this page</strong><a href="#setup">1. Setup</a><a href="#session">2. SparkSession &amp; SparkContext</a><a href="#rdds">3. RDDs &amp; map</a><a href="#lazy">4. Lazy evaluation</a><a href="#dataframes">5. DataFrames</a><a href="#revision">6. Quick revision</a><button class="print" type="button" id="print-note">Print / save as PDF</button></aside>
+</main><footer><span>Study Notes / Lakshan Abenayake</span><a href="../../../../">All semesters</a></footer>
+<script>
+(() => {
+ const stages = [
+  ["Source · RDD defined","[1, 2, 3, 4, 5]","The local collection defines a partitioned RDD. No action has been called."],
+  ["Transformation · filter","[2, 4]","Keep even numbers. Spark records this transformation in the lineage."],
+  ["Transformation · map","[4, 16]","Square the remaining numbers. The plan is extended; no action has run yet."],
+  ["Action · collect","[4, 16]","Spark executes the required tasks and returns a local Python list to the driver."]
+ ];
+ let step=0;
+ const next=document.getElementById("next"),reset=document.getElementById("reset");
+ function render(){
+  const [label,values,explanation]=stages[step];
+  document.getElementById("stage-label").textContent=label;
+  document.getElementById("values").textContent=values;
+  document.getElementById("stage-explanation").textContent=explanation;
+  reset.disabled=step===0;next.disabled=step===stages.length-1;
+  next.textContent=next.disabled?"Completed":"Next statement →";
+ }
+ next.addEventListener("click",()=>{if(step<stages.length-1)step++;render();});
+ reset.addEventListener("click",()=>{step=0;render();});
+ document.getElementById("print-note").addEventListener("click",()=>window.print());
+ render();
+})();
+</script></body></html>
