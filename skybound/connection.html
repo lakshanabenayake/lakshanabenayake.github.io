@@ -21,12 +21,13 @@
 <main>
   <b>SKYBOUND / 1 VS 1</b>
   <h1>Connection check</h1>
-  <p>Test private rooms without loading the 3D game. This opens two temporary seats, checks the active region and compares paired updates over WebSockets and HTTPS. The target is below 100 ms.</p>
+  <p>Two temporary players on this device check WebRTC, then switch to WebSockets and HTTPS. Direct play here is a loopback test. For your real ping, check the in-game meter with a friend. Aim for under 100 ms.</p>
   <output aria-live="polite" id="result"></output>
   <button id="run">Test connection</button>
   <a href="./">Play SkyBound</a>
 </main>
 <script type="module">
+  import {friendLink} from './peer.js'
   import {fastest,loadRegions} from './regions.js'
   const site='https://skybound-skyline-run.lakshan-aben-0534.chatgpt.site'
   const api=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
@@ -47,7 +48,25 @@
       if(!response.ok)throw Error('Room service returned '+response.status)
       return result
     }
-    const sockets=[]
+    const sockets=[],links=[]
+    async function checkPeer(joined){
+      if(!joined.link)return 'Direct unavailable · Server mode'
+      output.textContent='Connecting two local WebRTC peers…'
+      const first=await request('sync',host,{seq:1})
+      const samples=[]
+      let stopped=false,turn=0
+      links.push(friendLink(first,host,endpoint,()=>{},()=>{stopped=true}))
+      links.push(friendLink(joined,friend,endpoint,s=>{turn=s.tick},()=>{stopped=true},ms=>samples.push(ms)))
+      const until=performance.now()+17500
+      while(!stopped&&performance.now()<until&&(samples.length<7||turn<60))
+        await new Promise(done=>setTimeout(done,100))
+      await links[0].fallback()
+      links.forEach(link=>link.close())
+      samples.sort((a,b)=>a-b)
+      return samples.length>=7&&turn>=60
+        ? 'P2P loopback · '+samples[Math.floor(samples.length/2)].toFixed(1)+' ms median · '+turn+' ticks'
+        : 'Direct unavailable · Server mode'
+    }
     function connect(key){
       const url=new URL(endpoint, location.href)
       url.protocol=url.protocol==='https:'?'wss:':'ws:'
@@ -75,11 +94,13 @@
     try{
       const picked=await fastest(await loadRegions(api))
       endpoint=picked?.url||api
-      code=(await request('create',host,{name:'Test A'})).code
-      const joined=await request('join',friend,{name:'Test B'})
+      const direct=typeof RTCPeerConnection==='function'
+      code=(await request('create',host,{name:'Test A',direct})).code
+      const joined=await request('join',friend,{name:'Test B',direct})
       if(joined.id!==2||joined.names.length!==2)throw Error('Second seat unavailable')
       output.textContent='Two seats connected. Checking round trips…'
-      let seq=0,tick=joined.tick
+      const directLabel=await checkPeer(joined)
+      let seq=1,tick=joined.tick
       async function measure(pair,count,warmup=0){
         const times=[], regions=new Set()
         let fast=0
@@ -106,10 +127,11 @@
       const label=ws?('WebSocket · '+ws.median+' ms median · '+ws.p95+' ms p95\n'+(ws.region||'Local')+' · '+ws.fast+'/15 regional pairs'):'WebSocket unavailable · using HTTPS'
       output.textContent=label+'\nChecking HTTPS…'
       const http=await measure([host,friend].map(key=>seq=>request('sync',key,{seq,input:{x:0,z:0,yaw:0}})),3)
-      output.textContent='Both seats synced · Clock running\n'+label+'\nHTTPS · '+http.median+' ms median'
+      output.textContent=directLabel+'\nBoth seats synced · Clock running\n'+label+'\nHTTPS · '+http.median+' ms median'
     }catch(error){
       output.textContent='Connection failed. '+error.message
     }finally{
+      links.forEach(link=>link.close())
       for(const socket of sockets)socket.close()
       if(code){
         try{await request('leave',host);output.textContent+='\nTest room closed.'}
