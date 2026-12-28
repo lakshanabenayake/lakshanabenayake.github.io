@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lecture 8 — Big Data Stream Processing and Real-Time Analytics | Study Notes</title>
+<meta name="description" content="Learn Big Data Stream Processing: events, Kafka, continuous queries, event time, windows, watermarks, exactly-once effects, state, checkpoints and backpressure, with diagrams and interactive examples.">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://lakshanabenayake.github.io/studynote/sem7/bigdata/lecture8/">
+<script src="../../../theme.js?v=1"></script>
+<link rel="stylesheet" href="../../../style.css?v=2">
+<link rel="stylesheet" href="lesson.css?v=1">
+<script defer src="lesson.js?v=1"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="header-inner"><a class="brand" href="../../../">Study Notes.</a><span class="header-module">IN 4411 / Big Data Analytics</span></div></header>
+<main id="main" class="reading"><article class="lesson" aria-labelledby="lecture-title">
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../">Study Notes</a><span class="sep" aria-hidden="true">/</span><a href="../../">Semester 7</a><span class="sep" aria-hidden="true">/</span><a href="../">Big Data Analytics</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">Lecture 8</span></nav>
+<p class="eyebrow">IN 4411 / Lecture 08</p>
+<h1 id="lecture-title">Week 8 — Big Data Stream Processing and Real-Time Analytics</h1>
+<p class="intro">Understand how to continuously process incoming data and generate timely, accurate and reliable results without waiting for the entire dataset. We’ll connect events, time, windows and recovery through practical examples.</p>
+<p>In <a href="../lecture6/">Lecture 6</a>, we compared batch and stream processing. Now follow the streaming path in detail: <strong>what arrives, how it is processed, which time it belongs to, and how the result survives failure.</strong></p>
+
+<section id="streams">
+<h2>1. Data streams</h2><p class="slide-ref">Slides 3–5</p>
+<p>Imagine an online retailer. A product receives 120 views per second. Five seconds later, that rate jumps to 2,500. Waiting until tomorrow’s report means missing the moment when something important is happening.</p>
+<figure class="diagram"><h3>A sudden increase in product views</h3><div class="retailer-bars" role="img" aria-label="Product views rise from 120 per second at 10:00:00 to 2500 per second at 10:00:05. Both bars use the same scale."><div class="retailer-row"><span>10:00:00</span><div class="bar-track"><div class="bar-fill" style="width:4.8%"></div></div><strong>120</strong></div><div class="retailer-row"><span>10:00:05</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--solid-teal)"></div></div><strong>2,500</strong></div></div><figcaption>Product views per second. The system needs to detect the spike while it is happening.</figcaption></figure>
+<p>A <strong>data stream</strong> is a continuous sequence of data items arriving over time. Each individual occurrence is an <strong>event</strong>, such as a click, payment or sensor reading.</p>
+<ul><li><strong>Continuous:</strong> New data keeps arriving.</li><li><strong>Potentially unbounded:</strong> There is no predetermined end.</li><li><strong>Variable arrival rate:</strong> The number of incoming events can change rapidly.</li><li><strong>Time-sensitive:</strong> A result may become less useful if processing is delayed.</li></ul>
+<div class="table-wrap"><table><thead><tr><th scope="col">Domain</th><th scope="col">Incoming events</th></tr></thead><tbody><tr><td>E-commerce</td><td>Clicks, searches, payments</td></tr><tr><td>Transportation</td><td>GPS updates, traffic sensor readings</td></tr><tr><td>Banking</td><td>Transactions, login attempts</td></tr><tr><td>Healthcare</td><td>Patient-monitor readings</td></tr><tr><td>Smart industry</td><td>Temperature and vibration readings</td></tr><tr><td>Digital services</td><td>Server logs and network events</td></tr></tbody></table></div>
+</section>
+
+<section id="batch-stream">
+<h2>2. Batch processing vs. stream processing</h2><p class="slide-ref">Slides 6–7</p>
+<p><strong>Batch processing</strong> collects a bounded set of records and processes it as a job. <strong>Stream processing</strong> keeps processing an ongoing input and updating the results.</p>
+<figure class="diagram"><h3>Batch processing</h3><div class="flowline"><div class="block blue">Collect events<small>A bounded dataset</small></div><span class="arrow" aria-hidden="true">→</span><div class="block">Process the batch<small>Run a scheduled job</small></div><span class="arrow" aria-hidden="true">→</span><div class="block teal">Publish results<small>After the job completes</small></div></div><hr><h3>Stream processing</h3><div class="flowline"><div class="block blue">Events keep arriving<small>An ongoing input</small></div><span class="arrow" aria-hidden="true">→</span><div class="block teal">Process continuously<small>Events or micro-batches</small></div><span class="arrow" aria-hidden="true">→</span><div class="block teal">Update results<small>As new data is processed</small></div></div><figcaption>The difference is when useful results become available and how the input is bounded.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th scope="col">Characteristic</th><th scope="col">Batch</th><th scope="col">Stream</th></tr></thead><tbody><tr><td>Dataset</td><td>Bounded</td><td>Potentially unbounded</td></tr><tr><td>Processing</td><td>In separate jobs, often periodically</td><td>Continuously</td></tr><tr><td>Results</td><td>After batch execution</td><td>Continually updated</td></tr><tr><td>Latency</td><td>Usually higher</td><td>Usually lower</td></tr><tr><td>Example</td><td>Monthly sales report</td><td>Live fraud detection</td></tr><tr><td>Technologies</td><td>Hadoop MapReduce, Spark batch jobs</td><td>Apache Flink, Spark Structured Streaming</td></tr></tbody></table></div>
+<p>Use stream processing to detect suspicious transactions, identify traffic congestion, notice overheating equipment, recommend products during browsing, or monitor application errors. A monthly financial report can still use batch processing.</p>
+<div class="key-point"><strong>Continuous does not require one execution per event.</strong> An engine can process individual events or small micro-batches. Spark Structured Streaming uses micro-batches by default. <a href="#ref-spark" aria-label="Source: Apache Spark Structured Streaming">[1]</a></div>
+<p class="note">Connect this to <a href="../lecture6/#workloads">Lecture 6: processing workloads</a>. Here we look more closely at how the streaming path handles time, memory and failures.</p>
+</section>
+
+<section id="pipeline">
+<h2>3. The stream-processing pipeline</h2><p class="slide-ref">Slide 8</p>
+<p>A pipeline connects the components that <strong>collect, process, store and use</strong> incoming events.</p>
+<figure class="diagram"><div class="pipeline"><div class="block">Data sources<small>Applications, sensors, IoT devices</small></div><div class="down" aria-hidden="true">↓</div><div class="block blue">Ingestion / message broker<small>Apache Kafka</small></div><div class="down" aria-hidden="true">↓</div><div class="block teal">Stream-processing engine<small>Apache Spark or Apache Flink</small></div><div class="down" aria-hidden="true">↓</div><div class="block">Result storage<small>Database or data warehouse</small></div><div class="down" aria-hidden="true">↓</div><div class="block">Analytics and actions<small>Dashboards, alerts, automated decisions</small></div></div><figcaption>Follow one event through the system: a purchase arrives, is processed into a total, and updates a live dashboard.</figcaption></figure>
+<p>The architecture discussed in the lecture uses <strong>Kafka → Spark Streaming → MapR-DB</strong>, with Spark SQL, Apache Drill or an API accessing the stored results. These are the components in that example; other pipelines can use different storage and processing tools.</p>
+<div class="key-point"><strong>Keep the roles clear:</strong> In this pipeline, Kafka transports and retains events, while Spark performs the analysis. The wider Kafka ecosystem also includes Kafka Streams for processing. <a href="#ref-kafka" aria-label="Source: Apache Kafka introduction">[2]</a></div>
+</section>
+
+<section id="events">
+<h2>4. Parts of an event</h2><p class="slide-ref">Slide 9</p>
+<p>An event records <strong>what happened, to whom or what, and when</strong>.</p>
+<pre aria-label="Example product view event"><code>{
+  "event_id": 8472,
+  "event_type": "product_view",
+  "product_id": "P17",
+  "customer_id": "C204",
+  "event_time": "10:03:12",
+  "device": "mobile"
+}</code></pre>
+<div class="table-wrap"><table><thead><tr><th scope="col">Component</th><th scope="col">Purpose</th></tr></thead><tbody><tr><td>Event ID</td><td>Uniquely identifies this occurrence</td></tr><tr><td>Entity ID</td><td>Identifies the associated object or person</td></tr><tr><td>Event type</td><td>Describes what happened</td></tr><tr><td>Timestamp</td><td>Records when it happened</td></tr><tr><td>Attributes</td><td>Add context, such as device or product</td></tr></tbody></table></div>
+<p>A customer can produce many events. Those events have <strong>different event IDs but the same customer ID</strong>. The timestamp above is shortened for teaching; a real system should include the date and a consistent timezone.</p>
+</section>
+
+<section id="ingestion">
+<h2>5. Ingestion and message brokers</h2><p class="slide-ref">Slides 10–11</p>
+<p><strong>Ingestion</strong> brings incoming events into the processing system. A <strong>producer</strong> publishes events, a <strong>consumer</strong> uses them, and a <strong>message broker</strong> connects the two.</p>
+<figure class="diagram"><svg viewBox="0 0 600 230" role="img" aria-label="Web, mobile and IoT producers publish to a Kafka topic with three partitions. Three consumer workers in one group each read one partition."><g class="line"><path d="M145 56H166L206 104M145 113H206M145 170H166L206 124M394 69H445M394 115H445M394 161H445"/></g><g class="neutral-box"><rect x="6" y="35" width="139" height="42" rx="7"/><rect x="6" y="92" width="139" height="42" rx="7"/><rect x="6" y="149" width="139" height="42" rx="7"/><rect x="445" y="48" width="149" height="42" rx="7"/><rect x="445" y="94" width="149" height="42" rx="7"/><rect x="445" y="140" width="149" height="42" rx="7"/></g><rect class="teal-box" x="206" y="14" width="188" height="186" rx="8"/><g font-size="14" text-anchor="middle"><text x="75" y="61">Web app</text><text x="75" y="118">Mobile app</text><text x="75" y="175">IoT device</text><text x="300" y="37" font-weight="650">Kafka topic</text><text x="520" y="74">Worker 1</text><text x="520" y="120">Worker 2</text><text x="520" y="166">Worker 3</text></g><g font-size="12"><text x="219" y="74">P0</text><text x="219" y="120">P1</text><text x="219" y="166">P2</text></g><g fill="var(--solid-teal)"><rect x="249" y="59" width="25" height="21" rx="3"/><rect x="283" y="59" width="25" height="21" rx="3"/><rect x="317" y="59" width="25" height="21" rx="3"/><rect x="351" y="59" width="25" height="21" rx="3"/><rect x="249" y="105" width="25" height="21" rx="3"/><rect x="283" y="105" width="25" height="21" rx="3"/><rect x="317" y="105" width="25" height="21" rx="3"/><rect x="351" y="105" width="25" height="21" rx="3"/><rect x="249" y="151" width="25" height="21" rx="3"/><rect x="283" y="151" width="25" height="21" rx="3"/><rect x="317" y="151" width="25" height="21" rx="3"/><rect x="351" y="151" width="25" height="21" rx="3"/></g><g font-size="12" text-anchor="middle"><text class="muted" x="75" y="221">Producers</text><text class="muted" x="300" y="221">Partitioned event log</text><text class="muted" x="520" y="221">One consumer group</text></g></svg><figcaption>Partitions divide a topic into ordered logs and allow consumers to share the work. A topic can span multiple brokers.</figcaption></figure>
+<h3>Why do we need a broker?</h3>
+<ul><li><strong>Decoupling:</strong> Producers do not need to know every consumer.</li><li><strong>Buffering:</strong> Events can wait while consumers catch up.</li><li><strong>Retention:</strong> Events remain available according to the configured retention policy.</li><li><strong>Replay:</strong> Consumers can read retained events again.</li><li><strong>Parallelism:</strong> Partitions let workers share processing work.</li></ul>
+<p>A <strong>topic</strong> is a named stream of related events. A <strong>partition</strong> is a subdivision of that topic.</p>
+<div class="key-point">Kafka preserves <strong>log order within a partition</strong>; it does not provide one global ordering across all partitions. Log order also need not match the events’ timestamps. <a href="#ref-kafka" aria-label="Source: Apache Kafka introduction">[2]</a></div>
+</section>
+
+<section id="operations">
+<h2>6. Stream-processing operations</h2><p class="slide-ref">Slide 12</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Operation</th><th scope="col">Purpose</th><th scope="col">Example</th></tr></thead><tbody><tr><td>Filtering</td><td>Select relevant events</td><td>Payments above Rs. 100,000</td></tr><tr><td>Transformation</td><td>Change the representation</td><td>Celsius to Fahrenheit</td></tr><tr><td>Enrichment</td><td>Add contextual information</td><td>Attach a customer profile</td></tr><tr><td>Aggregation</td><td>Calculate summary values</td><td>Total sales per minute</td></tr><tr><td>Detection</td><td>Identify a pattern</td><td>Five failed login attempts</td></tr></tbody></table></div>
+<p>A banking pipeline can combine several operations. First validate the transaction, then add customer information, update recent activity, and check whether the pattern is suspicious.</p>
+<figure class="diagram"><div class="pipeline"><div class="block">Incoming transaction</div><div class="down" aria-hidden="true">↓</div><div class="block blue">Filter invalid transactions</div><div class="down" aria-hidden="true">↓</div><div class="block blue">Enrich with customer information</div><div class="down" aria-hidden="true">↓</div><div class="block teal">Aggregate recent transactions</div><div class="down" aria-hidden="true">↓</div><div class="block amber">Detect suspicious activity</div></div><figcaption>Each stage adds something the next stage needs.</figcaption></figure>
+</section>
+
+<section id="continuous">
+<h2>7. Continuous queries and incremental computation</h2><p class="slide-ref">Slide 13</p>
+<p>A <strong>continuous query</strong> remains active and processes new events as they arrive. A traditional one-off query runs, returns a result and finishes.</p>
+<p><strong>Incremental computation</strong> updates an existing result using new data. For a running sum, the system does not need to add up every previous transaction again.</p>
+<div class="formula">New total = Previous total + New amount</div>
+<div class="demo" id="transaction-demo"><h3>Try it: receive transactions one at a time</h3><div class="split metrics"><div class="metric"><span>Transaction count</span><strong id="transaction-count">0</strong></div><div class="metric"><span>Running total</span><strong id="transaction-total" class="success">Rs. 0</strong></div></div><ol class="transaction-list"><li data-transaction="0"><span><span class="event-state">Waiting</span>Transaction 1</span><span class="amount">Rs. 500</span></li><li data-transaction="1"><span><span class="event-state">Waiting</span>Transaction 2</span><span class="amount">Rs. 1,200</span></li><li data-transaction="2"><span><span class="event-state">Waiting</span>Transaction 3</span><span class="amount">Rs. 300</span></li><li data-transaction="3"><span><span class="event-state">Waiting</span>Transaction 4</span><span class="amount">Rs. 800</span></li><li data-transaction="4"><span><span class="event-state">Waiting</span>Transaction 5</span><span class="amount">Rs. 2,000</span></li></ol><div class="demo-actions"><button class="primary" id="receive-event" type="button" disabled>Receive next event</button><button id="reset-events" type="button" disabled>Reset</button></div><p class="demo-status" id="transaction-status" role="status" aria-live="polite">No events received yet. Start with a total of Rs. 0.</p><noscript><p class="note">Enable JavaScript to use the buttons. The running totals are Rs. 500 → 1,700 → 2,000 → 2,800 → 4,800.</p></noscript></div>
+<p>After Rs. 500 and Rs. 1,200 arrive, the running total is Rs. 1,700. Receiving Rs. 300 changes it to Rs. 2,000 with one addition. This reduces repeated work and helps produce results quickly.</p>
+<div class="key-point"><strong>Connect the concepts:</strong> The query is continuous because it keeps running. The computation is incremental because each event updates a saved result. That saved result is <a href="#state">state</a>.</div>
+</section>
+
+<section id="time">
+<h2>8. Event time vs. processing time</h2>
+<p class="slide-ref">Slides 14–16</p>
+<p>There are two important clocks in stream processing. One describes <strong>when something happened</strong>; the other describes <strong>when our system processed it</strong>.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Time</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Event time</td><td>When the event actually occurred, recorded in its timestamp.</td></tr><tr><td>Processing time</td><td>When the processing system processes the event.</td></tr></tbody></table></div>
+<figure class="diagram">
+<svg viewBox="0 0 500 122" role="img" aria-label="A GPS location occurs at 09:05:10 and is processed at 09:05:14, a four-second delay.">
+<path d="M80 59H420" stroke="var(--muted)" fill="none" stroke-width="1.5"/>
+<circle cx="80" cy="59" r="6" fill="var(--teal)"/><circle cx="420" cy="59" r="6" fill="var(--blue)"/>
+<g text-anchor="middle" font-size="14"><text x="80" y="18" font-weight="650">Event time</text><text x="80" y="39">09:05:10</text><text x="420" y="18" font-weight="650">Processing time</text><text x="420" y="39">09:05:14</text></g>
+<path d="M80 76V87H420V76" stroke="var(--muted)" fill="none"/>
+<text x="250" y="111" text-anchor="middle" font-size="14">4-second delay</text>
+</svg>
+<figcaption>The GPS device records a location before the server processes it. Network delays, buffering, device disconnections and busy processors can create this gap.</figcaption>
+</figure>
+<h3>Out-of-order events</h3>
+<p>Events do not always arrive in the order in which they occurred. Consider these temperature readings:</p>
+<figure class="diagram">
+<h3>Arrival order</h3>
+<div class="threecol event-strip"><div class="block blue"><small>Arrival 1</small>10:00:01<strong>28°C</strong></div><div class="block blue"><small>Arrival 2</small>10:00:03<strong>31°C</strong></div><div class="block teal"><small>Arrival 3</small>10:00:02<strong>29°C</strong></div></div>
+<p class="note" style="margin:14px 0 10px">Read the event timestamps to understand the actual sequence:</p>
+<div class="threecol event-strip"><div class="block teal">10:00:01<strong>28°C</strong></div><div class="block teal">10:00:02<strong>29°C</strong></div><div class="block teal">10:00:03<strong>31°C</strong></div></div>
+<figcaption>The 29°C reading arrived last, but happened between the other two readings.</figcaption>
+</figure>
+<div class="key-point"><strong>Why use event time?</strong> It assigns events to the intervals in which they happened. It does not mean the engine must physically sort every event before processing it.</div>
+<p>Event time also does not remove network delay. It helps us interpret delayed data correctly. For example, a sale made at 09:59 belongs to the hour ending at 10:00 even if the server processes it at 10:01, provided our lateness policy still accepts it.</p>
+</section>
+
+<section id="windows">
+<h2>9. Windows</h2>
+<p class="slide-ref">Slide 17</p>
+<p>A stream may never end. Waiting for all its events before calculating an average would mean waiting forever. Instead, we define <strong>windows</strong>: finite groups of events used for a calculation.</p>
+<ul><li><strong>Time-based:</strong> Total sales during the last five minutes.</li><li><strong>Count-based:</strong> Average temperature over the last 100 readings.</li><li><strong>Session-based:</strong> Activity during a customer's visit.</li></ul>
+<p>A running total can update forever, but a window answers a more specific question: <strong>which events belong to this result?</strong></p>
+<p>Time and count windows answer different questions. During a traffic spike, a five-minute window contains more events; a 100-event window still contains 100 readings, but covers a shorter period.</p>
+</section>
+
+<section id="window-types">
+<h2>10. Types of windows</h2>
+<p class="slide-ref">Slides 18–20</p>
+<h3>A. Tumbling windows</h3>
+<p>Fixed-size, non-overlapping intervals. With five-minute windows, each event belongs to one interval: 09:00–09:05, 09:05–09:10 or 09:10–09:15.</p>
+<figure class="diagram">
+<svg viewBox="0 0 500 94" role="img" aria-label="Three consecutive five-minute tumbling windows from 09:00 to 09:15 do not overlap.">
+<rect x="25" y="9" width="150" height="49" rx="4" fill="var(--bluefill)" stroke="var(--blue)"/>
+<rect x="175" y="9" width="150" height="49" rx="4" fill="var(--tealfill)" stroke="var(--teal-border)"/>
+<rect x="325" y="9" width="150" height="49" rx="4" fill="var(--bluefill)" stroke="var(--blue)"/>
+<g font-size="13" text-anchor="middle"><text x="100" y="29">Window 1</text><text x="250" y="29">Window 2</text><text x="400" y="29">Window 3</text></g>
+<g fill="var(--blue)"><circle cx="57" cy="44" r="4"/><circle cx="100" cy="44" r="4"/><circle cx="144" cy="44" r="4"/><circle cx="357" cy="44" r="4"/><circle cx="400" cy="44" r="4"/><circle cx="444" cy="44" r="4"/></g>
+<g fill="var(--teal)"><circle cx="207" cy="44" r="4"/><circle cx="250" cy="44" r="4"/><circle cx="294" cy="44" r="4"/></g>
+<g font-size="12" text-anchor="middle"><text x="25" y="82">09:00</text><text x="175" y="82">09:05</text><text x="325" y="82">09:10</text><text x="475" y="82">09:15</text></g>
+</svg>
+<figcaption>Useful for total sales in each five-minute reporting interval.</figcaption>
+</figure>
+<p class="note">We use <strong>[start, end)</strong>: include the start, exclude the end. An event at exactly 09:05 belongs to [09:05, 09:10), not [09:00, 09:05).</p>
+<h3>B. Sliding windows</h3>
+<p>A fixed-size window moves forward at a specified interval. <strong>Window size</strong> determines how much history is included; <strong>slide interval</strong> determines how frequently a new window begins.</p>
+<figure class="diagram">
+<svg viewBox="0 0 500 146" role="img" aria-label="Ten-minute sliding windows start at 09:00, 09:01 and 09:02, ending at 09:10, 09:11 and 09:12. They overlap.">
+<rect x="25" y="8" width="375" height="27" rx="4" fill="var(--bluefill)" stroke="var(--blue)"/>
+<rect x="62.5" y="45" width="375" height="27" rx="4" fill="var(--tealfill)" stroke="var(--teal-border)"/>
+<rect x="100" y="82" width="375" height="27" rx="4" fill="var(--bluefill)" stroke="var(--blue)"/>
+<g font-size="13" text-anchor="middle"><text x="212.5" y="26">09:00–09:10</text><text x="250" y="63">09:01–09:11</text><text x="287.5" y="100">09:02–09:12</text></g>
+<text x="250" y="135" font-size="12" text-anchor="middle">10-minute size · 1-minute slide</text>
+</svg>
+<figcaption>Useful for monitoring recent activity. One event can contribute to several results.</figcaption>
+</figure>
+<p>Windows overlap when the slide is smaller than the size. The calculation always covers ten minutes in this example, even though a new window starts every minute.</p>
+<p>For example, an event at 09:06 belongs to all three windows shown. Reusing it in these different interval summaries is intentional.</p>
+<h3>C. Session windows</h3>
+<p>Group events for the same user or entity according to periods of activity. An inactivity threshold, such as 30 minutes, separates sessions. Their lengths vary with activity.</p>
+<p>Visits at 09:00, 09:12 and 09:35 remain in one session because each gap is under 30 minutes. A next event at 10:10 starts another session, assuming no intervening events.</p>
+<figure class="diagram">
+<svg viewBox="0 0 500 100" role="img" aria-label="Three variable-length sessions for one user contain event clusters, separated by inactivity gaps.">
+<rect x="8" y="10" width="118" height="43" rx="5" fill="var(--bluefill)" stroke="var(--blue)"/>
+<rect x="184" y="10" width="82" height="43" rx="5" fill="var(--tealfill)" stroke="var(--teal-border)"/>
+<rect x="324" y="10" width="168" height="43" rx="5" fill="var(--bluefill)" stroke="var(--blue)"/>
+<g fill="var(--blue)"><circle cx="29" cy="31" r="5"/><circle cx="67" cy="31" r="5"/><circle cx="105" cy="31" r="5"/><circle cx="346" cy="31" r="5"/><circle cx="387" cy="31" r="5"/><circle cx="429" cy="31" r="5"/><circle cx="470" cy="31" r="5"/></g>
+<g fill="var(--teal)"><circle cx="205" cy="31" r="5"/><circle cx="245" cy="31" r="5"/></g>
+<g font-size="12" text-anchor="middle"><text x="67" y="74">Session 1</text><text x="225" y="74">Session 2</text><text x="408" y="74">Session 3</text><text x="155" y="95">Inactivity</text><text x="295" y="95">Inactivity</text></g>
+</svg>
+<figcaption>Useful for customer visits. In event time, the watermark helps establish that the inactivity gap has elapsed.</figcaption>
+</figure>
+<div class="table-wrap"><table><thead><tr><th scope="col">Feature</th><th scope="col">Tumbling</th><th scope="col">Sliding</th><th scope="col">Session</th></tr></thead><tbody><tr><td>Fixed size?</td><td>Yes</td><td>Yes</td><td>No</td></tr><tr><td>Overlap?</td><td>No</td><td>When slide &lt; size</td><td>No, for a given entity after merging</td></tr><tr><td>Defined by</td><td>Fixed intervals</td><td>Size + slide</td><td>Inactivity gap</td></tr><tr><td>Example</td><td>Hourly sales</td><td>Recent traffic</td><td>User visit</td></tr></tbody></table></div>
+</section>
+
+<section id="watermarks">
+<h2>11. Late events and watermarks</h2>
+<p class="slide-ref">Slides 21–22</p>
+<p><strong>How long should the system wait for delayed events?</strong> Waiting forever prevents useful results. A <strong>watermark</strong> expresses how far processing has progressed in event time, based on assumptions about arrival delays.</p>
+<p>A watermark at 10:03 means earlier events are no longer expected under that policy. It is <strong>not a guarantee</strong> that they cannot arrive. Events behind event-time progress are late; merely arriving out of order does not necessarily make an event late.</p>
+<h3>Follow one window</h3>
+<p>Keep the lecture's arrival order: <strong>10:01, 10:03, 10:04, then 10:02</strong>. To make boundary membership explicit, consider the window <strong>[10:00, 10:04)</strong>:</p>
+<ol><li>10:01 and 10:03 belong to this window: <strong>count = 2</strong>.</li><li>10:04 belongs to the next window.</li><li>Suppose the watermark now reaches 10:04. The first window can emit its result.</li><li>The 10:02 event arrives afterwards. If late updates are allowed and the window state remains available, its count becomes <strong>3</strong>.</li></ol>
+<figure class="diagram">
+<svg viewBox="0 0 540 155" role="img" aria-label="The window from 10:00 inclusive to 10:04 exclusive initially counts events at 10:01 and 10:03. After the watermark reaches 10:04, an event at 10:02 arrives late and can update the count if allowed.">
+<rect x="25" y="43" width="360" height="68" rx="5" fill="var(--pale)"/>
+<path d="M25 85H505" stroke="var(--muted)" fill="none"/>
+<path d="M385 27V119" stroke="var(--blue)" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="385" y="17" text-anchor="middle" font-size="13" font-weight="650">Watermark: 10:04</text>
+<circle cx="115" cy="85" r="5" fill="var(--teal)"/><circle cx="205" cy="85" r="6" fill="var(--danger-text)"/><circle cx="295" cy="85" r="5" fill="var(--teal)"/><circle cx="385" cy="85" r="5" fill="var(--blue)"/>
+<path d="M205 49V70M200 64L205 70L210 64" fill="none" stroke="var(--danger-text)" stroke-width="1.5"/>
+<text x="205" y="38" text-anchor="middle" font-size="12">Late arrival</text>
+<g text-anchor="middle" font-size="12"><text x="25" y="134">10:00</text><text x="115" y="134">10:01</text><text x="205" y="134">10:02</text><text x="295" y="134">10:03</text><text x="385" y="134">10:04</text><text x="475" y="134">10:05</text></g>
+</svg>
+<figcaption>This example explicitly assumes watermark progress to 10:04; seeing a 10:04 event alone does not force that watermark.</figcaption>
+</figure>
+<div class="threecol"><div class="block blue">Drop<small>Ignore events beyond the accepted lateness.</small></div><div class="block blue">Side output<small>Route discarded late events to another stream.</small></div><div class="block teal">Update<small>Revise the result while retained state permits it.</small></div></div>
+<div class="key-point"><strong>Emitting a result and deleting its state are different steps.</strong> With allowed lateness, a window can emit an initial answer, retain state for corrections, then clean up. A late event can also bridge two provisional sessions.</div>
+<p>Waiting longer can include more delayed data, but delays final answers and retains more state. The application must balance freshness, completeness and resource use.</p>
+<p class="note">Exact rules depend on the engine and configuration. See Apache Flink's <a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/">event-time explanation</a> and <a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/#allowed-lateness">window and allowed-lateness documentation</a>.</p>
+</section>
+
+<section id="guarantees">
+<h2>12. Processing guarantees</h2>
+<p class="slide-ref">Slide 23</p>
+<p>Processing guarantees describe what happens to events when failures, retries or recovery occur. Consider a deposit event for <strong>Rs. 1,000</strong>.</p>
+<div class="threecol guarantee-cards">
+  <div class="metric"><span>At-most-once</span><strong style="color:var(--danger-text)">Rs. 0</strong><p class="note">Possible loss: the event has zero or one effect.</p></div>
+  <div class="metric"><span>At-least-once</span><strong style="color:var(--amber-text)">Rs. 2,000</strong><p class="note">Possible duplicate: the event has one or more effects.</p></div>
+  <div class="metric"><span>Exactly-once</span><strong style="color:var(--teal)">Rs. 1,000</strong><p class="note">One committed effect within the supported guarantee.</p></div>
+</div>
+<p class="note">These illustrate possible failure outcomes. At-most-once does not always lose events, and at-least-once does not always duplicate them.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Guarantee</th><th scope="col">Event loss possible?</th><th scope="col">Duplicate effects possible?</th></tr></thead><tbody>
+<tr><td>At-most-once</td><td>Yes</td><td>No</td></tr>
+<tr><td>At-least-once</td><td>No, assuming successful eventual recovery</td><td>Yes</td></tr>
+<tr><td>Exactly-once</td><td>No, within the supported scope</td><td>No, within the supported scope</td></tr>
+</tbody></table></div>
+<h3>Does exactly-once mean the event executes only once?</h3>
+<p>No. The engine may retry an event several times, but its <strong>committed effect must be reflected only once</strong>. Achieving this can involve coordinated checkpoints, transactional outputs, deduplication or idempotent operations.</p>
+<div class="key-point"><strong>Check the whole path:</strong> an end-to-end guarantee needs compatible source, processing state and destination. A checkpoint alone cannot make an arbitrary external payment or notification happen exactly once.</div>
+<p>A duplicate page view might be tolerable; a duplicate financial transfer is not. <a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/learn-flink/fault_tolerance/">Flink’s fault-tolerance guide</a> explains the difference between consistent state and end-to-end effects.</p>
+</section>
+
+<section id="state">
+<h2>13. Stateful vs. stateless processing</h2>
+<p class="slide-ref">Slide 24</p>
+<h3>Stateless processing</h3>
+<p>Each event is processed independently. For a temperature conversion, only the current reading is needed:</p>
+<div class="formula">Fahrenheit = Celsius × 1.8 + 32</div>
+<h3>Stateful processing</h3>
+<p>The processor retains information from earlier events. To count a user’s failed logins, it needs both the new event and the <strong>previous count for that user</strong>.</p>
+<figure class="diagram">
+<svg viewBox="0 0 480 146" role="img" aria-label="Three failed login events update the same user's stored count from one to two to three. The illustrative alert threshold is three failures.">
+  <g fill="var(--pale)" stroke="var(--line)"><rect x="5" y="7" width="145" height="35" rx="6"/><rect x="167" y="7" width="145" height="35" rx="6"/><rect x="329" y="7" width="145" height="35" rx="6"/></g>
+  <g font-size="14" text-anchor="middle" fill="var(--ink)"><text x="77" y="29">Failed login 1</text><text x="239" y="29">Failed login 2</text><text x="401" y="29">Failed login 3</text></g>
+  <g stroke="var(--muted)" fill="none" stroke-width="1.5"><path d="M77 42V63m-4-5 4 5 4-5M239 42V63m-4-5 4 5 4-5M401 42V63m-4-5 4 5 4-5"/></g>
+  <g fill="var(--tealfill)" stroke="var(--teal-border)"><rect x="5" y="66" width="145" height="51" rx="6"/><rect x="167" y="66" width="145" height="51" rx="6"/></g>
+  <rect x="329" y="66" width="145" height="51" rx="6" fill="var(--danger-fill-soft)" stroke="var(--danger-border)"/>
+  <g font-size="12" text-anchor="middle" fill="var(--ink)"><text x="77" y="84">Stored count</text><text x="239" y="84">Stored count</text><text x="401" y="84">Stored count</text></g>
+  <g font-size="20" font-weight="650" text-anchor="middle" fill="var(--ink)"><text x="77" y="107">1</text><text x="239" y="107">2</text><text x="401" y="107">3</text></g>
+  <text x="401" y="139" text-anchor="middle" font-size="12" style="fill:var(--danger-text)">Trigger alert</text>
+</svg>
+<figcaption>The threshold of three is illustrative. A real rule also defines its time interval and when the count resets.</figcaption>
+</figure>
+<div class="table-wrap"><table><thead><tr><th scope="col">Stateless examples</th><th scope="col">Stateful examples</th></tr></thead><tbody>
+<tr><td>Filtering and field validation</td><td>Running totals and window aggregations</td></tr>
+<tr><td>Unit and format conversion</td><td>Failed-login counts and patterns across events</td></tr>
+</tbody></table></div>
+<p>Stateful processing is more complex because the stored information must be recovered after a failure.</p>
+</section>
+
+<section id="recovery">
+<h2>14. Fault tolerance and recovery</h2>
+<p class="slide-ref">Slide 25</p>
+<p><strong>Fault tolerance</strong> is the ability to continue or recover operation despite component failures. Two ideas work together:</p>
+<ul><li><strong>Checkpointing:</strong> save a consistent snapshot of processing state and the corresponding input positions.</li><li><strong>Replay:</strong> read and process events again from those saved positions.</li></ul>
+<figure class="diagram">
+<svg viewBox="0 0 560 168" role="img" aria-label="Events E1 to E3 are checkpointed. E4 to E6 execute, then a failure occurs. Restore the checkpoint after E3 and replay E4 to E6 before continuing with E7.">
+  <g fill="var(--tealfill)" stroke="var(--teal-border)"><rect x="10" y="34" width="60" height="37" rx="5"/><rect x="90" y="34" width="60" height="37" rx="5"/><rect x="170" y="34" width="60" height="37" rx="5"/></g>
+  <g fill="var(--amber-fill)" stroke="var(--amber-border)"><rect x="250" y="34" width="60" height="37" rx="5"/><rect x="330" y="34" width="60" height="37" rx="5"/><rect x="410" y="34" width="60" height="37" rx="5"/></g>
+  <rect x="490" y="34" width="60" height="37" rx="5" fill="var(--pale)" stroke="var(--line)"/>
+  <g font-size="15" text-anchor="middle" fill="var(--ink)"><text x="40" y="58">E1</text><text x="120" y="58">E2</text><text x="200" y="58">E3</text><text x="280" y="58">E4</text><text x="360" y="58">E5</text><text x="440" y="58">E6</text><text x="520" y="58">E7</text></g>
+  <path d="M240 26V82" stroke="var(--teal)" stroke-width="2" stroke-dasharray="4 3"/>
+  <path d="M480 26V82" stroke="var(--danger-text)" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="240" y="17" font-size="13" text-anchor="middle" style="fill:var(--teal)">Checkpoint</text>
+  <text x="480" y="17" font-size="13" text-anchor="middle" style="fill:var(--danger-text)">Failure</text>
+  <path d="M480 84V100H240V84m-5 6 5-6 5 6" fill="none" stroke="var(--danger-text)" stroke-width="1.6"/>
+  <text x="360" y="120" font-size="13" text-anchor="middle" fill="var(--ink)">Restore state after E3</text>
+  <path d="M256 139H470m-7-5 7 5-7 5" stroke="var(--amber-border)" fill="none" stroke-width="2"/>
+  <text x="360" y="162" font-size="13" text-anchor="middle" style="fill:var(--amber-text)">Replay E4–E6</text>
+</svg>
+</figure>
+<ol><li>Process events 1–3 and save a checkpoint.</li><li>Process events 4–6; the system then crashes.</li><li>Restore the state saved after event 3.</li><li>Replay events 4–6, then continue processing.</li></ol>
+<div class="key-point">If events 4–6 already produced external results, replay can duplicate those effects. <strong>Recovery and processing guarantees must be designed together.</strong></div>
+<p>Replication and durable event storage also reduce the risk of permanent data loss. Replay depends on the required input still being available.</p>
+</section>
+
+<section id="scaling">
+<h2>15. Scaling, throughput, latency and backpressure</h2>
+<p class="slide-ref">Slide 26</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Concept</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td>Throughput</td><td>Events processed per unit of time</td></tr>
+<tr><td>Latency</td><td>Time from an event arriving or occurring to its result; specify which starting point you measure</td></tr>
+<tr><td>Horizontal scaling</td><td>Adding processing workers</td></tr>
+<tr><td>Backpressure</td><td>Pressure propagated upstream when a downstream stage cannot consume data fast enough</td></tr>
+</tbody></table></div>
+<p>Suppose producers send <strong>1,000 events/second</strong>, but a consumer processes only <strong>600</strong>. If arrivals continue unchanged, another <strong>400 events wait every second</strong>. Backpressure can slow upstream processing or input consumption; the backlog shows the capacity mismatch.</p>
+<div class="demo" aria-labelledby="backpressure-title">
+  <h3 id="backpressure-title">Try it: backpressure simulator</h3>
+  <label for="incoming-rate">Incoming events per second <output id="incoming-value" for="incoming-rate">1,000</output></label>
+  <input id="incoming-rate" type="range" disabled min="200" max="3000" step="100" value="1000">
+  <label for="worker-count">Workers — 600 events/second each <output id="workers-value" for="worker-count">1</output></label>
+  <input id="worker-count" type="range" disabled min="1" max="5" step="1" value="1">
+  <div class="readout" aria-live="polite" aria-atomic="true">
+    <div><span>Processing capacity</span><strong><output id="capacity-value">600</output>/s</strong></div>
+    <div><span>Backlog growth</span><strong><output id="backlog-value">+400</output>/s</strong></div>
+  </div>
+  <p class="note">Incoming rate</p><div class="bar-track" aria-hidden="true"><div id="incoming-bar" class="bar-fill" style="width:33.3333%;background:var(--solid-blue)"></div></div>
+  <p class="note">Processing capacity</p><div class="bar-track" aria-hidden="true"><div id="capacity-bar" class="bar-fill" style="width:20%;background:var(--solid-teal)"></div></div>
+  <p id="backpressure-status" class="status-pill" role="status">Overloaded — backlog growing</p>
+  <p id="backpressure-description">After 10 seconds, approximately 4,000 additional events will be waiting.</p>
+  <noscript><p class="note">Enable JavaScript to adjust the simulator. This static example shows 1,000 arrivals and 600 events/second of capacity.</p></noscript>
+  <p class="note">Simplified model: evenly distributed work, linear scaling, constant rates and no producer slowdown. Zero growth does not mean an existing backlog has disappeared.</p>
+</div>
+<ul><li>Add workers or optimise the slow operation.</li><li>Slow producers where possible.</li><li>Buffer temporary bursts; buffering cannot fix permanently insufficient capacity.</li><li>Discard non-critical work only when the application permits it.</li></ul>
+<p><strong>High throughput does not necessarily mean low latency.</strong> Thousands of events can be processed each second while individual events spend a long time waiting. See <a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/ops/monitoring/back_pressure/">Flink’s backpressure explanation</a>.</p>
+</section>
+
+<section id="banking">
+<h2>16. Complete example — unusual card activity</h2>
+<p class="slide-ref">Slide 27</p>
+<p>Let’s connect the concepts in a banking system.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Component</th><th scope="col">Example design</th></tr></thead><tbody>
+<tr><td>Producer and ingestion</td><td>Transaction service publishes to Kafka</td></tr>
+<tr><td>Processing engine</td><td>Apache Flink</td></tr>
+<tr><td>Event fields</td><td>Transaction ID, card ID, amount, location, merchant, timestamp</td></tr>
+<tr><td>Time and grouping</td><td>Event time; group state by <code>card_id</code></td></tr>
+<tr><td>Window</td><td>Sliding two-minute window, evaluated every ten seconds</td></tr>
+<tr><td>State and rule</td><td>Recent transaction count per card; alert when the count is more than five</td></tr>
+<tr><td>Output</td><td>Suspicious-activity alert for review</td></tr>
+</tbody></table></div>
+<figure class="diagram"><div class="flowline"><div class="block blue">Kafka events</div><span class="arrow" aria-hidden="true">→</span><div class="block">Validate &amp; enrich</div><span class="arrow" aria-hidden="true">→</span><div class="block teal">Count per card</div></div><div class="down" aria-hidden="true">↓</div><div class="block amber">More than five in the two-minute window?</div><div class="split"><div><div class="down" aria-hidden="true">↓</div><div class="block">Yes: generate alert</div></div><div><div class="down" aria-hidden="true">↓</div><div class="block">No: continue monitoring</div></div></div><figcaption>Ingestion, event time, windows, state and detection work together.</figcaption></figure>
+<p>The <strong>sixth transaction</strong> crosses the threshold; an alert appears when an evaluation includes it. The ten-second slide is illustrative. Overlapping windows can rediscover the same pattern, so deduplicate or suppress repeated alerts.</p>
+<div class="key-point">An alert indicates <strong>potentially suspicious activity</strong>. It is not proof of fraud.</div>
+</section>
+
+<section id="activity">
+<h2>17. Lecture activity — late deliveries</h2>
+<p class="slide-ref">Slide 28</p>
+<p>A food-delivery platform wants to monitor late deliveries. Here is one possible design.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Question</th><th scope="col">Sample answer</th></tr></thead><tbody>
+<tr><td>Event fields</td><td>Event ID, order ID, delivery ID, promised time, actual completion time, event timestamp</td></tr>
+<tr><td>Time type</td><td>Event time: network delays should not change when delivery actually finished</td></tr>
+<tr><td>Window</td><td>Sliding ten-minute window of completions, updated every minute</td></tr>
+<tr><td>Aggregation</td><td>Percentage of completed deliveries that finished after their promised time</td></tr>
+<tr><td>Alert and action</td><td>More than 20% late: notify operations</td></tr>
+<tr><td>Data-quality risks</td><td>Delayed, missing or duplicate completion events</td></tr>
+</tbody></table></div>
+<div class="formula">Late delivery % = (Late completed deliveries ÷ Total completed deliveries) × 100</div>
+<p>For example, 12 late completions out of 50 gives <strong>24%</strong>, which exceeds this illustrative threshold. With no completions, report <strong>“No completed deliveries”</strong> rather than dividing by zero.</p>
+<div class="key-point"><strong>What does this measure?</strong> Lateness among completed deliveries. Finding orders that are still undelivered after their promised time is a different requirement: retain each order’s deadline and use timer state.</div>
+<p class="note">The window size, slide and 20% threshold are design choices, not universal rules.</p>
+</section>
+
+<section id="revision">
+<h2>Final revision summary</h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">Concept</th><th scope="col">Key point to remember</th></tr></thead><tbody>
+<tr><td>Data stream</td><td>Events continuously arrive over time.</td></tr>
+<tr><td>Ingestion</td><td>Bring incoming events into the system.</td></tr>
+<tr><td>Message broker</td><td>Decouple producers and consumers; retain and transport events.</td></tr>
+<tr><td>Continuous query</td><td>Keep processing as new events arrive.</td></tr>
+<tr><td>Incremental computation</td><td>Update an existing result using new data.</td></tr>
+<tr><td>Event time</td><td>When the event occurred.</td></tr>
+<tr><td>Processing time</td><td>When the processing system processes it.</td></tr>
+<tr><td>Window</td><td>Define a finite group of events for a calculation.</td></tr>
+<tr><td>Watermark</td><td>Signal event-time progress according to lateness assumptions.</td></tr>
+<tr><td>Processing guarantee</td><td>Specify the loss and duplication behavior within a supported scope.</td></tr>
+<tr><td>State</td><td>Retain information across events.</td></tr>
+<tr><td>Checkpoint</td><td>Save consistent processing state and input positions.</td></tr>
+<tr><td>Replay</td><td>Process retained input again after a saved position.</td></tr>
+<tr><td>Backpressure</td><td>A slow downstream stage puts pressure on upstream processing.</td></tr>
+</tbody></table></div>
+<div class="key-point"><strong>The relationship to remember:</strong> Windows define which events belong in a result. Watermarks help decide when to produce it and how to handle delays. State stores ongoing results. Checkpoints and compatible source/output guarantees make recovery reliable.</div>
+<h3>Check your understanding</h3>
+<p>Try answering before revealing each explanation.</p>
+<details><summary>A 10:02 event arrives after a 10:04 event. Is it necessarily late?</summary><p>No. It is out of order, but lateness depends on the watermark and the operator’s policy. If event-time progress has not passed the relevant point, it can still be on time.</p></details>
+<details><summary>Where does an event at exactly 09:05 belong in five-minute tumbling windows?</summary><p>Using [start, end), it belongs to [09:05, 09:10). The preceding interval excludes 09:05, so the event is not counted twice across these tumbling windows.</p></details>
+<details><summary>Can an event execute twice in an exactly-once system?</summary><p>Yes. Recovery can replay the event. The supported guarantee concerns one committed effect, so the processor and destination must coordinate state and writes appropriately.</p></details>
+<details><summary>What changes when a second 600-events/second worker handles 1,000 incoming events/second?</summary><p>Total capacity becomes 1,200 events/second. Additional backlog growth falls from 400 to zero, with 200 events/second of spare capacity to catch up under the simulator’s assumptions. Existing queued events do not vanish immediately.</p></details>
+</section>
+
+<section id="references">
+<h2>Sources and further reading</h2>
+<p class="note">The note follows the Week 8 explanation in this chat. Slide references are retained from that explanation, and the diagrams are original teaching redraws. These official references support the implementation clarifications:</p>
+<ol class="source-list">
+<li id="ref-spark"><a href="https://spark.apache.org/docs/latest/streaming/index.html">Apache Spark — Structured Streaming overview</a>: continuous queries, incremental computation and micro-batches.</li>
+<li id="ref-kafka"><a href="https://kafka.apache.org/intro/">Apache Kafka — Introduction</a>: producers, consumers, topics, partition ordering and retention.</li>
+<li><a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/">Apache Flink — Timely stream processing</a>: event time, processing time and watermarks.</li>
+<li><a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/">Apache Flink — Windows</a>: window types, boundary conventions and allowed lateness.</li>
+<li><a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/learn-flink/fault_tolerance/">Apache Flink — Fault tolerance</a>: checkpoints, replay and exactly-once effects.</li>
+<li><a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/ops/monitoring/back_pressure/">Apache Flink — Monitoring backpressure</a>: pressure caused by slower downstream processing.</li>
+</ol>
+</section>
+
+<nav class="lesson-end" aria-label="Lecture navigation"><a href="../lecture7/">← Lecture 7: Summarisation and Pattern Mining</a><a href="../">All Big Data Analytics lectures</a></nav>
+</article>
+<aside class="toc" aria-label="Table of contents"><strong>On this page</strong>
+<span class="group">The streaming foundations</span>
+<a href="#streams">1. Data streams</a><a href="#batch-stream">2. Batch vs. stream</a><a href="#pipeline">3. Processing pipeline</a><a href="#events">4. Parts of an event</a><a href="#ingestion">5. Ingestion &amp; brokers</a><a href="#operations">6. Stream operations</a><a href="#continuous">7. Continuous computation</a>
+<span class="group">Time and windowing</span>
+<a href="#time">8. Event vs. processing time</a><a href="#windows">9. Why windows?</a><a href="#window-types">10. Window types</a><a href="#watermarks">11. Late events &amp; watermarks</a>
+<span class="group">Reliability and applications</span>
+<a href="#guarantees">12. Processing guarantees</a><a href="#state">13. Stateful vs. stateless</a><a href="#recovery">14. Checkpoint &amp; replay</a><a href="#scaling">15. Scaling &amp; backpressure</a><a href="#banking">16. Banking example</a><a href="#activity">17. Delivery activity</a>
+<span class="group">Review</span><a href="#revision">Revision &amp; practice questions</a><a href="#references">Sources &amp; further reading</a>
+<button class="print" type="button" id="print-note">Print / save as PDF</button>
+</aside>
+</main>
+<footer><span>Study Notes / Lakshan Abenayake</span><a href="../../../">All semesters</a></footer>
+</body>
+</html>
