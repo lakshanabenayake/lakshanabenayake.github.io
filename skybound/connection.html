@@ -21,6 +21,8 @@
     #relayPanel select{width:100%;padding:10px;color:white;background:#06152a;border:1px solid #6986a7;border-radius:8px;font-size:16px}
     #relayPanel a{display:inline;padding:0;font-size:inherit}
     #share{margin:10px 0}
+    #compareRoutes{display:flex;align-items:center;gap:8px;color:#d6edff;font-size:14px;margin:10px 0}
+    #adaptive{accent-color:#89dfff;width:17px;height:17px;margin:0}
     #device{margin:22px 0 10px;padding-top:16px;border-top:1px solid #75baff55}
     p{font-size:15px;margin:10px 0 16px}
     h1{margin-bottom:14px}
@@ -36,6 +38,7 @@
   <h1>Connection check</h1>
   <p>Measure ping with a friend on another network. Share the link privately. A direct connection can reveal your IP addresses to each other.</p>
   <details id="relayPanel"></details>
+  <label id="compareRoutes"><input type="checkbox" id="adaptive">Compare live routes as in a match</label>
   <output aria-live="polite" id="friendResult"></output>
   <button id="probe">Create private test link</button>
   <div id="share" hidden>
@@ -50,7 +53,7 @@
   <a href="./">Play SkyBound</a>
 </main>
 <script type="module">
-  import {friendLink,mountRelay} from './peer.js?v=577'
+  import {friendLink,mountRelay} from './peer.js?v=578'
   import {fastest,loadRegions} from './regions.js'
   const site='https://skybound-skyline-run.lakshan-aben-0534.chatgpt.site'
   const api=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
@@ -58,7 +61,10 @@
   const $=id=>document.getElementById(id)
   const readRelay=mountRelay($('relayPanel'))
   let invitation=/^#probe=([A-HJ-NP-Z2-9]{7})$/.exec(location.hash)?.[1]
-  if(invitation)$('probe').textContent='Join private ping test'
+  if(invitation){
+    $('probe').textContent='Join private ping test'
+    $('adaptive').checked=new URLSearchParams(location.search).get('auto')==='1'
+  }
   $('copy').onclick=async()=>{
     try{await navigator.clipboard.writeText($('url').value);$('copy').textContent='Copied ✓'}
     catch{$('url').select()}
@@ -66,14 +72,15 @@
   $('probe').onclick=async()=>{
     const relay=readRelay()
     if(relay===false)return
-    $('relayPanel').hidden=true
+    const adaptive=$('adaptive').checked
+    $('compareRoutes').hidden=$('relayPanel').hidden=true
     const key=crypto.randomUUID().replaceAll('-','')
     let code=invitation,link,stopped=false,ended=false,joined=false
     const results=$('friendResult'),samples=[]
-    let path='Direct'
+    let path='Direct',quality,route
     const pause=ms=>new Promise(done=>setTimeout(done,ms))
     async function post(op,fields={}){
-      const response=await fetch(api,{method:'POST',redirect:'error',body:JSON.stringify({op,code,key,probe:true,trickle:true,direct:true,...fields}),signal:AbortSignal.timeout(4800)})
+      const response=await fetch(api,{method:'POST',redirect:'error',body:JSON.stringify({op,code,key,probe:true,trickle:true,direct:true,adaptive,...fields}),signal:AbortSignal.timeout(4800)})
       if(!response.ok)throw Error('Room closed')
       return response.json()
     }
@@ -95,7 +102,7 @@
       joined=true
       if(stopped)return
       if(!invitation){
-        $('url').value=location.origin+location.pathname+'?v=577#probe='+code
+        $('url').value=location.origin+location.pathname+'?v=578'+(adaptive?'&auto=1':'')+'#probe='+code
         $('share').hidden=false
         $('copy').textContent='Copy test link'
         results.textContent='Waiting for a friend · Link expires in 3 minutes'
@@ -112,10 +119,15 @@
       $('share').hidden=true
       if(!s.link)throw Error()
       const until=performance.now()+30000
-      link=friendLink(s,key,api,state=>{if(state.path)path=state.path},()=>{ended=true},
+      link=friendLink(s,key,api,state=>{
+        if(state.path)path=state.path
+        if(route && route!==state.transport)samples.length=0
+        route=state.transport
+        quality=state.quality
+      },()=>{ended=true},
         ms=>{
           samples.push(ms)
-          results.textContent='Testing your route · '+samples.length+' / 20'
+          results.textContent='Testing '+(route||'your route')+' · '+samples.length+' / 20'
         },message=>{results.textContent=message},relay)
       while(!ended&&!stopped&&performance.now()<until&&samples.length<20)await pause(100)
       if(stopped)return
@@ -126,7 +138,8 @@
       samples.sort((a,b)=>a-b)
       const median=(samples[Math.floor((samples.length-1)/2)]+samples[Math.floor(samples.length/2)])/2
       const p95=samples[Math.ceil(samples.length*.95)-1]
-      results.textContent=(path.startsWith('TURN')?'':'P2P · ')+path+' · '+samples.length+' samples\n'+median.toFixed(1)+' ms median · '+p95.toFixed(1)+' ms p95\n'+(median<100?'Median under 100 ms':'Median at or above 100 ms')
+      results.textContent=(route==='WS'||path.startsWith('TURN')?'':'P2P · ')+path+' · '+samples.length+' samples\n'+median.toFixed(1)+' ms median · '+p95.toFixed(1)+' ms p95\n'+(median<100?'Median under 100 ms':'Median at or above 100 ms')
+      if(quality)results.textContent+='\n'+Math.round(quality.jitter)+' ms jitter · '+Math.round(quality.loss*100)+'% probe loss over the last '+quality.samples+' probes'
       // Let the other player finish their final echo before cleanup.
       await pause(900)
     }catch{
@@ -137,7 +150,7 @@
       link?.close()
       leave()
       $('cancel').hidden=$('share').hidden=true
-      $('relayPanel').hidden=$('probe').hidden=button.hidden=false
+      $('compareRoutes').hidden=$('relayPanel').hidden=$('probe').hidden=button.hidden=false
       $('probe').textContent='Create private test link'
       if(invitation)history.replaceState(null,'',location.pathname+location.search)
       invitation=undefined
@@ -146,7 +159,7 @@
   button.onclick=async()=>{
     const relay=readRelay()
     if(relay===false)return
-    $('relayPanel').hidden=true
+    $('compareRoutes').hidden=$('relayPanel').hidden=true
     $("probe").disabled=true
     button.disabled=true
     let endpoint=api
@@ -252,7 +265,7 @@
         try{await request('leave',host);output.textContent+='\nTest room closed.'}
         catch{output.textContent+='\nTest room will expire automatically.'}
       }
-      $("relayPanel").hidden=false
+      $("compareRoutes").hidden=$("relayPanel").hidden=false
       $("probe").disabled=false
       button.disabled=false
     }
