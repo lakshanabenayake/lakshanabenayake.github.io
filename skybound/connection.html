@@ -53,7 +53,7 @@
   <a href="./">Play SkyBound</a>
 </main>
 <script type="module">
-  import {friendLink,mountRelay} from './peer.js?v=578'
+  import {friendLink,mountRelay} from './peer.js?v=578b'
   import {fastest,loadRegions} from './regions.js'
   const site='https://skybound-skyline-run.lakshan-aben-0534.chatgpt.site'
   const api=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
@@ -102,7 +102,7 @@
       joined=true
       if(stopped)return
       if(!invitation){
-        $('url').value=location.origin+location.pathname+'?v=578'+(adaptive?'&auto=1':'')+'#probe='+code
+        $('url').value=location.origin+location.pathname+'?v=578b'+(adaptive?'&auto=1':'')+'#probe='+code
         $('share').hidden=false
         $('copy').textContent='Copy test link'
         results.textContent='Waiting for a friend · Link expires in 3 minutes'
@@ -118,7 +118,7 @@
       if(stopped)return
       $('share').hidden=true
       if(!s.link)throw Error()
-      const until=performance.now()+30000
+      const until=performance.now()+(s.adaptive?42000:30000)
       link=friendLink(s,key,api,state=>{
         if(state.path)path=state.path
         if(route && route!==state.transport)samples.length=0
@@ -132,7 +132,7 @@
       while(!ended&&!stopped&&performance.now()<until&&samples.length<20)await pause(100)
       if(stopped)return
       if(samples.length<10){
-        results.textContent=(relay?'No stable route. Check both TURN credentials and quota.':'No stable direct route. Try the free TURN relay.')+' SkyBound can still use the room server.'
+        results.textContent=s.adaptive?'Too few timely echoes. Keep both windows active and try again.':(relay?'No stable route. Check both TURN credentials and quota.':'No stable direct route. Try the free TURN relay.')+' SkyBound can still use the room server.'
         return
       }
       samples.sort((a,b)=>a-b)
