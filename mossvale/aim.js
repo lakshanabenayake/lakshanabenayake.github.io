@@ -17,6 +17,7 @@ function clear(list,height,p,m,target){
   const n=Math.ceil(target.d*2.5)
   for(let j=2;j<n;j++){
    const k=j/n
+   if(s.base!=null&&y+k*(target.y-y)<s.base)continue
    if(height(s,p.x+k*dx,p.z+k*dz)>y+k*(target.y-y)+.1)return false
   }
  }

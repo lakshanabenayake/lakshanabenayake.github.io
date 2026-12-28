@@ -100,7 +100,7 @@ body:has(#action:not([hidden])) #bar,body:has(#way:not([hidden])) #bar{display:n
 #cast i{font:700 13px/26px Nunito;color:#fff9e6;background:#2a8277;width:26px;text-align:center;border-radius:50%}
 #cast button:nth-child(2) i{background:#af4829}#cast button:nth-child(3) i{background:#425381}#cast button:nth-child(4) i{background:#8a5436}#cast button:nth-child(5) i{background:#9b5564}
 @media(max-width:680px),(max-height:560px){#company{top:72px;left:13px}#choose{font-size:13px;padding:6px 10px}#cast{max-height:calc(100dvh - 121px)}#message{top:116px}}
-#tabs{flex-wrap:wrap}#tabs button{transition:transform .2s}@media(max-width:680px){#atlas:has(#forests[aria-pressed=true]) #chart{max-width:28.6dvh;margin:auto}#atlas #tabs button{font-size:13px;padding:7px 6px}}#places.trips button:first-child{gap:6px}
+#tabs{flex-wrap:wrap}#tabs button{transition:transform .2s}@media(max-width:680px){#atlas:has(:is(#forests,#treetops)[aria-pressed=true]) #chart{max-width:28.6dvh;margin:auto}#atlas #tabs button{font-size:13px;padding:7px 6px}}#places.trips button:first-child{gap:6px}
 #spread:has(.wonders){grid-template-columns:minmax(0,1fr) 252px}
 #places.wonders>div{align-items:center;padding:5px 0}
 #places.wonders small{display:block;font:600 12px Nunito;color:#51755b;margin-top:4px}
@@ -237,6 +237,7 @@ body.aiming :is(#trail,#bar,#action,#voyage button:not(#aim),#message,#roam){dis
 <p>Choose Canopy run in Travel (B). Press R beside a trunk or building to climb. Run along the moss and jump to a roof with Shift and Space. Press Space again in midair to glide. Steer with WASD or drag, use R for lift, Q to dive and Space to fold the wings.</p>
 <p>Jump with Space while moving towards a barrel or crate. Use the two crates to reach the wagon roof. You can also tap a nearby crate top.</p>
 <p>Press B to visit a village like Snowbell. Talk to a villager with E, then choose Pack → Quests → Visit trail. Watch for hidden caves. A discovered dungeon stays in Travel.</p>
+<p>Map → Treetops takes you to a village deck. Choose Vines to start below. Press E near leafy vines, rope bridges, turquoise zip gates or doors. Space releases you into a glide.</p>
 <p>Open Map → Forests to visit the giant trees. Drag up to see the crowns. Climb with R at each level and jump twice to glide.</p>
 <p>Follow the mushroom path to the stone hand. Jump between rocks or climb the arm with E. The blue and orange gates take you into dungeons. Activate the side seals in order, then use the north gate. The first boss victory in each dungeon awards rare equipment.</p><p>Click a map name or pin to teleport. The Walk buttons start a guided walk. Open Wonders for treehouses, boarding points and floating islands. Press E near a landmark or tap its prompt. Climb at the central tree, walk left or right, then use E to descend. Walk up to a cabin door to enter. Exit the room to return to the same platform.</p><p>Press G or tap the hand to smile and wave. Tap your traveler’s name or press 1–5 to change characters. Use the camera button for a portrait. Switch back to the original explorer with 5.</p><p>Press C or tap the book to switch between the storybook view and a closer exploration camera. Open the map with M or the folded map button. Choose Nearby for new villages and castles as you explore. Press E to chat or pet an animal. Interact again to let it go. At a doorway, press E or tap Enter. Walk to start the music. Use the note to pause or adjust the volume.</p>
 <p>Choose Fly outdoors. Use WASD and drag to steer, Space to rise and Q to dive. T guides you to an isle. E lands on the nearest platform or safe ground. Take off again with Fly. Press F or tap Cruise to move continuously. Hold Shift to fly faster. Shift + E lands on the ground below a platform.</p>
@@ -246,7 +247,7 @@ body.aiming :is(#trail,#bar,#action,#voyage button:not(#aim),#message,#roam){dis
 <button id="way" hidden aria-label="Stop walking"></button>
 <dialog id="atlas" aria-label="Village map">
 <button id="leaveMap" aria-label="Close map"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
-<h2>Travel map</h2><div id="tabs"><button id="local">Village</button><button id="far">The valley</button><button id="wild">Nearby</button><button id="wonders">Wonders</button><button id="forests">Forests</button></div>
+<h2>Travel map</h2><div id="tabs"><button id="local">Village</button><button id="far">The valley</button><button id="wild">Nearby</button><button id="wonders">Wonders</button><button id="forests">Forests</button><button id="treetops">Treetops</button></div>
 <p>Select a name or pin to teleport. The red dot marks your spot.</p>
 <div id="spread"><svg id="chart" viewBox="0 0 560 450"></svg><div id="places"></div></div><div id="return"><span id="distance"></span><button id="home">Return to spring</button></div>
 </dialog>
@@ -258,5 +259,5 @@ body.aiming :is(#trail,#bar,#action,#voyage button:not(#aim),#message,#roam){dis
  <p id="memory"></p>
  <div id="huntActions"><button id="retire"></button><button id="continue">Close</button></div>
 </dialog>
-<script type="module"  src="world.js?v=20"></script>
+<script type="module"  src="world.js?v=21"></script>
 </body></html>

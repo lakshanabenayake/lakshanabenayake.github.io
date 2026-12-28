@@ -1,7 +1,9 @@
-import {forestStops,localGrove,barkMap} from './giants.js'
-import {makeSight} from './aim.js'
+import {village as treetopPlan,treetops,board,ride as treeRide} from './treetops.js?v=21'
+import {buildVillage} from './treecraft.js?v=21'
+import {forestStops,localGrove,barkMap} from './giants.js?v=21'
+import {makeSight} from './aim.js?v=21'
 import {drawLine} from './windline.js'
-import {makeCanopy,climbStep} from './canopy.js?v=20'
+import {makeCanopy,climbStep} from './canopy.js?v=21'
 import {lotus,steer,unfurl,catchWind} from './lotus.js'
 import {createSky,islands,landingSite} from './sky.js'
 import {createFrontiers} from './frontiers.js'
@@ -16,7 +18,7 @@ import {surface,tintMaterial} from './surfaces.js'
 import {neighbors} from './neighbors.js'
 import {groundStep,crates,covers} from './footing.js'
 import {regions,district,nearby,outerHit,nearDoor,river,waterLevel} from './country.js'
-import {surroundings} from './settlements.js?v=20'
+import {surroundings} from './settlements.js?v=21'
 import {keeps,peaks,elevation,biome,streamingLand} from './range.js'
 import {makeRoom,doors} from './houses.js'
 import {makeTraveler} from './traveler.js'
@@ -25,7 +27,7 @@ import * as T from './assets/three.module.min.js'
 import {decodeWorkshop} from './sculpts.js'
 import {guideposts,walkDeck} from './sites.js'
 import {wonders} from './wonders.js'
-import {makeParty,roster} from './company.js'
+import {makeParty,roster} from './company.js?v=21'
 const sculpt=async name=>decodeWorkshop(await (await fetch('./assets/'+name+'.glb')).arrayBuffer())
 const [art,company,curios,skyArt,guardians,flora,creatures,vaults,frontier,depths,wilds,silk,joints]=await Promise.all([sculpt('workshop'),sculpt('company'),sculpt('wonders'),sculpt('sky'),sculpt('guardians'),sculpt('garden'),sculpt('fauna'),sculpt('vaults'),sculpt('frontier'),sculpt('depths'),sculpt('wilds'),sculpt('glider'),fetch('./assets/joints.json').then(r=>r.json())])
 const $=s=>document.querySelector(s), canvas=$('canvas')
@@ -1097,6 +1099,7 @@ const foliageSource=name=>list=>{
  updateLeaves.extend(extraLeaves.wild.concat(extraLeaves.magic,extraLeaves.isles))
 }
 const drawLotus=lotus(party.player,silk)
+const towns=treetops(scene,canopy,v=>buildVillage(scene,v,solid,finish))
 const countryside=surroundings(scene,solid,foliageSource('wild'),finish,art)
 const residents=neighbors(scene,(x,z)=>deck?outerHit(x,z):hits(x,z))
 const sights=wonders(scene,curios,foliageSource('magic'))
@@ -1116,7 +1119,7 @@ function viewMode(){
 }
 storyboard.onclick=viewMode
 let desiredYaw=.242,desiredPitch=.508,desiredZoom=1.018
-let airMix=0
+let airMix=0,treeMix=0
 let yaw=.242,pitch=.508,zoom=1.018,focus=player.position.clone(),camDistance
 function resize(){
  renderer.setPixelRatio(min(devicePixelRatio,1.7,2300/max(innerWidth,innerHeight)))
@@ -1155,7 +1158,9 @@ function locate(dt){
  // Swing the lens up around eye height instead of pushing the camera underground.
  const skyward=T.MathUtils.smoothstep(-pitch,-.065,.22)
  camDistance=T.MathUtils.lerp(camDistance,9.1,skyward)
- camera.fov=35+open*9-story*13+airMix*5+skyward*38
+ const onRope=motion.transit?.kind==='zip'||motion.perch?.town
+ treeMix+=((onRope?1:0)-treeMix)*(1-Math.exp(-6*dt))
+ camera.fov=35+treeMix*22*(1-skyward)+open*9-story*13+airMix*5+skyward*38
  camera.updateProjectionMatrix()
  let target=focus.clone().add(new V(-sin(yaw)*lead,1.65+(.068+min(motion.height,1.25)*.48)*(1-open)+open*(2.14+1.19*story)-4.49*airMix,-cos(yaw)*lead))
  camera.position.set(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)).multiplyScalar(camDistance).add(target)
@@ -1298,7 +1303,7 @@ const roomCache=new Map()
 const entryPoint=new V(),exitButton=$('#outside'),roam=$('#roam')
 let cruise=false,storedView,insideAction='',visit=new Set()
 function setCruise(value){
- if(value&&(deck||motion.action))return
+ if(value&&(deck||motion.action||motion.transit))return
  if(value&&aviation.ride)aviation.ride.goal=null
  if(cruise||value){journey="";nextLeg=null;residents.release();route=[];destination=-1;way.hidden=true}
  cruise=value;roam.setAttribute('aria-pressed',value);displayMode()
@@ -1306,6 +1311,7 @@ function setCruise(value){
 }
 roam.onclick=()=>setCruise(!cruise)
 function arrival(){
+ treeMix=0;motion.transit=null
  party.resetBlend()
  motion.action=motion.lastHook=null;motion.air=motion.lock=0;motion.clearance=0;motion.perch=motion.glide=null;motion.support=false;motion.rock=motion.aboard=motion.climbing=null;motion.boost=false
  openFlights(false);displayMode()
@@ -1344,6 +1350,8 @@ function leave(){
  yaw=desiredYaw;pitch=desiredPitch;zoom=desiredZoom;angle=0
  exitButton.hidden=true;roam.hidden=false;$('#portrait').hidden=storyboard.hidden=false
  arrival();deck=storedDeck;storedDeck=null;displayMode()
+ const porch=!deck&&towns.floor(pos.x,pos.z,pos.y,.15)
+ if(porch&&abs(porch.h-pos.y)<.2){motion.perch=porch.s;motion.support=true}
 }
 exitButton.onclick=leave
 function roomPrompt(){
@@ -1378,6 +1386,7 @@ function leaveDeck(){
  }
 }
 function navigate(x,z,i=-1,title=''){
+ if(motion.transit)return
  if(motion.action)canopy.trail.release(motion,false)
  if(deck&&walkDeck(deck,x,z)===null)leaveDeck()
  setCruise(false)
@@ -1399,7 +1408,7 @@ function navigate(x,z,i=-1,title=''){
 way.onclick=()=>stop()
 const ascend=$('#ascend'),sail=$('#sail')
 function canSoar(){
- return !brambles.dead&&!room&&!aviation.ride&&(!motion.climbing||!!motion.climbing.route)&&(!deck||[0,5,7].includes(deck.k))
+ return !motion.transit&&!brambles.dead&&!room&&!aviation.ride&&(!motion.climbing||!!motion.climbing.route)&&(!deck||[0,5,7].includes(deck.k))
 }
 function climbable(){
  if(!canSoar()||motion.climbing)return null
@@ -1498,13 +1507,14 @@ function canopyUI(){
  sail.hidden=!canSoar()
  const label=g?'Fold wings':'Glide'
  if(sail.lastElementChild.textContent!==label)sail.lastElementChild.textContent=label
- $('#fly').hidden=!!g||!!b
+ $('#fly').hidden=!!g||!!b||!!m.transit
  document.body.classList.toggle('gliding',!!g)
  if(b?.kind==='hang')return 'Ledge grip · Space to pull up · Q to drop'
  if(b?.kind==='wall')return 'Wall run · Space to kick off · Z to hook'
  if(b?.a)return 'Swing · Shift to reel in · Z release · Space glide'
  if(g)return Math.round(m.height)+' m above landing · R lift · Q dive · Space fold'
  if(m.climbing?.route)return 'Climbing · '+m.climbing.route.s.name
+ if(m.perch?.town)return m.perch.side?'Rope bridge · Shift to run':'Turquoise gates · Zip line   /   Green vines · Climb'
  if(m.perch)return (m.perch.forks?'Branch run':m.perch.name)+' · Shift to run · Jump twice to glide'
  return ''
 }
@@ -1529,6 +1539,16 @@ function canopyStart(tower=false){
 function promptNearby(){
  const special=deck?.k===7||deck?.k===8
  const high=canopyUI()
+ const stopAt=!room&&!deck&&!aviation.ride&&towns.prompt(pos,motion)
+ if(stopAt||motion.transit){
+  const on=motion.transit
+  action.hidden=!!on;way.hidden=true
+  $('#trail').hidden=!on
+  if(on)$('#trail').textContent=(on.kind==='zip'?'Zip line':'Climbing vine')+' · Space to glide'
+  else $('#action span').textContent=stopAt.label
+  $('#area').textContent=towns.at(pos.x,pos.z)?.name||'Treetops'
+  return
+ }
  const hint=high||(special?realmArt.hint(pos,deck):!room&&!deck&&!aviation.ride?frontierArt.hint(pos):'')
  $('#trail').hidden=!hint
  if($('#trail').textContent!==hint)$('#trail').textContent=hint
@@ -1580,7 +1600,30 @@ function promptNearby(){
  const name=sights.site?.name??localGrove(x,z)?.name??(abs(x)<30&&abs(z-13.55)<2.1?'Millstream':index>=0?places[index][0]:ds[closest]<5.5?places[closest][0]:hypot(x,z)>28?biome(x,z):z>15?'Honeymeadow':z< -9?'Oldwood Trail':x< -6?'Starwatch Lane':'Liberty Spring')
  if($('#area').textContent!==name)$('#area').textContent=name
 }
+// Look across the village from outside its triangle, keeping the cable in profile.
+function villageView(line){
+ return Math.atan2(line.dir.x,line.dir.z)+Math.sign(line.side(line.middle))*1.05
+}
 function interact(){
+ if(motion.transit)return
+ const o=!room&&!deck&&!aviation.ride&&towns.prompt(pos,motion)
+ if(o){
+  stop();firstWalk()
+  if(o.kind==='door'){foreignRoom=o.p.shop;enter(o.p.room);return}
+  if(o.kind==='cross'){
+   const b=o.b,dest=o.forward?b.b:b.a
+   route=o.forward?[b.start,b.finish,dest]:[b.finish,b.start,dest]
+   marker.position.copy(dest);marker.position.y+=.13
+   const facing=Math.atan2(pos.x-dest.x,pos.z-dest.z)
+   desiredYaw=facing+tau*Math.round((yaw-facing)/tau)
+  }else{
+   board(pos,motion,o)
+   const facing=o.kind==='zip'?villageView(o.line):motion.transit.yaw
+   desiredYaw=facing+tau*Math.round((yaw-facing)/tau)
+  }
+  desiredPitch=o.kind==='vine'&&o.up?-.12:.28;desiredZoom=.38
+  return
+ }
  if(motion.action||motion.climbing||motion.glide||motion.perch)return
  if(!room&&!aviation.ride){
   const offer=realmArt.prompt(pos,deck)||(!deck&&frontierArt.prompt(pos,motion))
@@ -1654,15 +1697,16 @@ function showMap(){
 }
 let suggestions=[]
 function drawMap(wide){
- const forests=wide==='forests'
+ const trees=wide==='treetops',forests=wide==='forests'
+ $('#treetops').setAttribute('aria-pressed',trees)
  $('#forests').setAttribute('aria-pressed',forests)
  const wondersTab=wide==='wonders'
  $('#wonders').setAttribute('aria-pressed',wondersTab)
- $('#places').classList.toggle('wonders',wondersTab||forests)
+ $('#places').classList.toggle('wonders',wondersTab||forests||trees)
  $('#wild').setAttribute('aria-pressed',wide==='wild')
  $('#places').classList.add('trips')
  $('#atlas p').textContent='Select a name or pin to teleport instantly.'+(!aviation.ride&&!deck?' Use Walk for a guided ground route.':'')
- if(wide==='wild'||wondersTab||forests)return drawNearby(wondersTab,forests)
+ if(wide==='wild'||wondersTab||forests||trees)return drawNearby(wondersTab,forests||trees,trees)
  const where=room?entryPoint:pos
  const xy=(x,z)=>[280+x*(wide?1.8:9),216+z*(wide?1.72:9)]
  const list=places.map((p,i)=>[p,i]).filter(([p,i])=>wide?i===0||i>=10:i<10)
@@ -1683,11 +1727,18 @@ function drawMap(wide){
  $('#places').innerHTML=list.map(([[name],i],j)=>'<div><button aria-label="Teleport to '+name+'" data-loc="'+i+'"><span>'+(j+1)+'</span>'+name+'</button>'+walkButton('loc',i,name)+'</div>').join('')
  $('#distance').textContent=(beyond?'Beyond this map · ':'')+Math.round(hypot(where.x+.91,where.z-4.48))+' m from home'
 }
-function drawNearby(wondersTab,forests){
+function drawNearby(wondersTab,forests,trees){
  const where=room?entryPoint:pos
  $('#local').setAttribute('aria-pressed',false);$('#far').setAttribute('aria-pressed',false)
  if(forests)$('#atlas p').textContent='Choose a grove. Drag up to see the crowns. Press R near a trunk to climb in stages.'
  suggestions=forests?forestStops(where.x,where.z):wondersTab?[...realms.filter((s,i)=>i<3||adventure.data.found.includes(i)),...guideposts(where.x,where.z),islands(where.x,where.z)[0]]:nearby(where.x,where.z,288).slice(0,8)
+ if(trees){
+  $('#atlas p').textContent='Choose a deck or start at the vines below. Use E at doors, bridges, vines and zip lines.'
+  suggestions=suggestions.map((g,i)=>{
+   const town=treetopPlan(g)||treetopPlan(forestStops(0,0)[i])
+   return {...town.line.start,town,name:town.name,kind:g.kind,note:town.grove.name}
+  })
+ }
  const k=193/max(160,...suggestions.map(t=>max(abs(where.x-t.x),abs(where.z-t.z))))
  const xy=(x,z)=>[280+(x-where.x)*k,225+(z-where.z)*k]
  let water=''
@@ -1699,9 +1750,10 @@ function drawNearby(wondersTab,forests){
  const [x,y]=xy(t.x,t.z)
  return '<g data-travel="'+i+'" transform="translate('+x+' '+y+')" style="cursor:pointer"><title>'+t.name+'</title><circle r="22" fill="'+(forests?['#a25134','#557b72','#5c9634','#29614b'][t.kind]:wondersTab?['#346d55','#a55578','#885438','#346590','#895d40','#357c91','','#377a4c','#933a54'][t.k]:t.castle?'#725075':'#275947')+'"/><text text-anchor="middle" y="7" font-size="22" fill="#fffae6">'+(i+1)+'</text></g>'
  }).join('')+'<circle cx="280" cy="225" r="8" pointer-events="none" fill="#d95937" stroke="#fff8de" stroke-width="3"/>'
- $('#places').innerHTML=suggestions.map((t,i)=>'<div><button aria-label="Teleport to '+t.name+'" data-travel="'+i+'"><span>'+ (i+1)+'</span>'+(forests?'<b>'+t.name+'<small>'+t.note+'</small></b>':wondersTab?'<b>'+t.name+'<small>'+['Treehouses & bridges','Golems & mushrooms','Train & mossy cars','Sky whale ride','Airship ride','Floating garden','','Sky garden & parkour','Dungeon'][t.k]+'</small></b>':'<b>'+t.name+'<small>'+regions[t.zone]+'</small></b>')+'</button>'+(t.k>=5?'':walkButton('travel',i,t.name))+'</div>').join('')
+ $('#places').innerHTML=suggestions.map((t,i)=>'<div><button aria-label="Teleport to '+t.name+'" data-travel="'+i+'"><span>'+ (i+1)+'</span>'+(forests?'<b>'+t.name+'<small>'+t.note+'</small></b>':wondersTab?'<b>'+t.name+'<small>'+['Treehouses & bridges','Golems & mushrooms','Train & mossy cars','Sky whale ride','Airship ride','Floating garden','','Sky garden & parkour','Dungeon'][t.k]+'</small></b>':'<b>'+t.name+'<small>'+regions[t.zone]+'</small></b>')+'</button>'+(trees?'<button data-travel="'+i+'" data-vine aria-label="Vines below '+t.name+'">Vines</button>':t.k>=5?'':walkButton('travel',i,t.name))+'</div>').join('')
  $('#distance').textContent=Math.round(hypot(where.x+.91,where.z-4.48))+' m from home'
 }
+$('#treetops').onclick=()=>drawMap('treetops')
 $('#forests').onclick=()=>drawMap('forests')
 $('#wonders').onclick=()=>drawMap('wonders')
 $('#wild').onclick=()=>drawMap('wild')
@@ -1709,6 +1761,21 @@ atlas.addEventListener('click',e=>{
  const el=e.target.closest('[data-travel]')
  if(!el)return
  const t=suggestions[Number(el.dataset.travel)]
+ if(t.town){
+  const v=t.town,p=v.ps[0],ground=el.hasAttribute('data-vine')
+  const q=ground?p.vine.base:v.line.start
+  travelTo(q.x,q.z,v.name)
+  towns.update(q,motion)
+  pos.copy(q);focus.copy(q)
+  if(!ground){motion.perch=p;motion.support=true}
+  book=false;bookMix=0;storyboard.setAttribute('aria-pressed','false')
+  storyboard.title='Switch to storybook camera (C)'
+  treeMix=ground?0:1
+  desiredPitch=pitch=ground?-.25:.30;desiredZoom=zoom=ground?.37:.39
+  desiredYaw=yaw=ground?Math.atan2(q.x-p.x,q.z-p.z):villageView(v.line)
+  player.rotation.y=angle=yaw+PI
+  return
+ }
  if(realms.includes(t)){atlas.close();goRealm(realms.indexOf(t));return}
  travelTo(t.x,t.z+(t.approach??(t.castle?11.9:5.55)),t.name,el.hasAttribute('data-walk'),-1,t)
 })
@@ -1781,6 +1848,7 @@ function releaseMount(){
  pose(time,phase,0,0,0,0,false,0)
 }
 function takeOff(ship){
+ if(motion.transit)return
  if(room||deck?.k===6||deck?.k===8||brambles.dead||aviation.ride)return
  stop();openFlights(false);firstWalk();lastMount=ship
  motion.action=null;motion.air=0;motion.perch=motion.climbing=motion.glide=null;motion.boost=false
@@ -1863,7 +1931,7 @@ function beginHunt(id){
 }
 let queueSpell=0
 function fight(key,buffer=true){
- if(motion.action||motion.glide||motion.climbing||motion.perch||room||aviation.ride||!brambles.active||brambles.dead||battle.open||guide.open||atlas.open)return
+ if(motion.transit||motion.action||motion.glide||motion.climbing||motion.perch||room||aviation.ride||!brambles.active||brambles.dead||battle.open||guide.open||atlas.open)return
  let dir=motion.speed>.1?Math.atan2(motion.vx,motion.vz):player.rotation.y+PI
  if(key==='k'&&buffer&&!brambles.cooldown('k'))queueSpell=time+.43
  if(brambles.cast(key,pos,dir,hits)){
@@ -1939,7 +2007,7 @@ function life(dt){
  pos.jump=motion.height
  if(time<queueSpell)fight('k',false)
  else if(battle.holding||keys.has('j'))fight('j')
- const state=brambles.update(pos,time,dt,!!motion.action||!!motion.glide||!!motion.climbing||!!motion.perch||!!room||!!deck&&deck.k!==6||!!aviation.ride,hits)
+ const state=brambles.update(pos,time,dt,!!motion.transit||!!motion.action||!!motion.glide||!!motion.climbing||!!motion.perch||!!room||!!deck&&deck.k!==6||!!aviation.ride,hits)
  const q=brambles.pose
  if(q){
   player.rotation.y=angle=q.aim
@@ -1967,7 +2035,7 @@ function travelTo(x,z,title,walk=false,index=-1,t=null){
  atlas.close();if(room)leave()
  const aerial=aviation.ride||deck&&deck.k!==0
  stop();releaseMount();leaveDeck();liftOffset=airMix=0
- if(walk&&!aerial){displayMode();return navigate(x,z,index,title)}
+ if(walk&&!aerial&&!motion.transit){displayMode();return navigate(x,z,index,title)}
  firstWalk()
  pos.set(x,t?.k===5?walkDeck(t,x,z):elevation(x,z),z)
  desiredYaw=yaw=0;desiredPitch=pitch=book?.456:.222;desiredZoom=zoom=book?1.018:.835;angle=PI
@@ -2087,6 +2155,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 const ray=new T.Raycaster(),ground=new T.Plane(new V(0,1,0),0)
 function walkTo(e){
+ if(motion.transit)return
  if(aviation.ride||brambles.dead||motion.action||motion.climbing||motion.glide)return
  ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
  if(deck){
@@ -2105,7 +2174,7 @@ function walkTo(e){
   if(target){
    stop();firstWalk()
    route=[{x:target.x,z:target.z}]
-   if(hypot(target.x-pos.x,target.z-pos.z)>2.8&&canopy.at(target.x,target.z,pos.y+1.65)?.s!==motion.perch)jump()
+   if(!motion.perch.town&&hypot(target.x-pos.x,target.z-pos.z)>2.8&&canopy.at(target.x,target.z,pos.y+1.65)?.s!==motion.perch)jump()
   }
   return
  }
@@ -2192,6 +2261,12 @@ function leaveClimb(){
 const motion={run:0,vx:0,vz:0,speed:0,height:0,vy:0,land:0,queue:0,turn:0}
 function jump(){
  if(guide.open||atlas.open||brambles.dead)return
+ if(motion.transit){
+  motion.transit=null
+  const h=elevation(pos.x,pos.z)
+  motion.height=max(0,pos.y-h);pos.y=h
+  toggleGlider();return
+ }
  if(motion.climbing){if(motion.climbing.route)toggleGlider();return}
  if(motion.action){
   if(motion.action.kind==='swing')toggleGlider()
@@ -2207,6 +2282,19 @@ function jump(){
 }
 function move(dt){
  const m=motion
+ if(m.transit){
+  const a=m.transit
+  player.rotation.y=angle=treeRide(pos,m,dt)
+  pose(time,phase,0,0,0,0,false,0)
+  if(a.kind==='zip')party.parkour({kind:'hang'},time)
+  else{
+   party.climb(a.t*4)
+   if(!m.transit&&a.up)desiredPitch=.29
+  }
+  party.blend(m,dt)
+  m.clearance=1;focus.lerp(pos,1-Math.exp(-13*dt))
+  return
+ }
  const horizontal=pressed('d','arrowright')-pressed('a','arrowleft'),vertical=cruise?-1:pressed('s','arrowdown')-pressed('w','arrowup')
  let dx=horizontal*cos(yaw)+vertical*sin(yaw),dz=-horizontal*sin(yaw)+vertical*cos(yaw)
  // Continuous walking borrows the map planner near the village and courtyards.
@@ -2256,7 +2344,7 @@ function move(dt){
  angle=Math.atan2(dx,dz)
  const feet=pos.y+m.height
  function clear(x,z){
-  if(!deck&&!room&&canopy.blocked(x,z,0,feet))return false
+  if(!deck&&!room&&(canopy.blocked(x,z,0,feet)||canopy.towns?.blocked(x,z,feet)))return false
   if(zone===5&&(m.perch||m.height)&&hypot(x-deck.x+5,z-deck.z+1)<1.4)return true
   if(!deck&&!room&&(m.perch||m.height>.01||m.climbing?.route)){
    if(canopy.at(x,z,feet,m.perch?.46:.15))return true
@@ -2269,6 +2357,11 @@ function move(dt){
  if(clear(pos.x+dx,pos.z))pos.x+=dx
  if(clear(pos.x,pos.z+dz))pos.z+=dz
  }
+ }
+ const rail=m.perch
+ if(rail?.town&&rail.side&&!m.height&&!m.vy&&rail.along(pos)>0&&rail.along(pos)<1){
+  const side=rail.side(pos),push=side-clamp(side,-.84,.84)
+  pos.x+=rail.dir.z*push;pos.z-=rail.dir.x*push
  }
  const traveled=hypot(pos.x-oldX,pos.z-oldZ)
  if(automatic&&hypot(pos.x-route[0].x,pos.z-route[0].z)<.001){
@@ -2448,7 +2541,7 @@ function updateLanterns(){
  if(room||night>.001){
   const data=(room?.scene??scene).userData
   const lit=[]
-  for(const point of [...(data.wicks||[]),...(data.countryWicks||[]),...(data.wonderLights||[]),...(data.islandLights||[])]){
+  for(const point of [...(data.wicks||[]),...(data.countryWicks||[]),...(data.wonderLights||[]),...(data.treeLights||[]),...(data.islandLights||[])]){
    localPoint.copy(point).applyMatrix4(camera.matrixWorldInverse)
    if(localPoint.z>-.26||-localPoint.z>camDistance+42)continue
    if(abs(localPoint.x)*camera.projectionMatrix.elements[0]>-localPoint.z+4)continue
@@ -2589,7 +2682,7 @@ function loop(now){
  fauna.update(pos,time,night,!!room||!!brambles.boss||deck?.k===8)
  if(!room){
  if(nextLeg&&!route.length)navigate(...nextLeg)
- stream(pos.x,pos.z);countryside(pos.x,pos.z,time);friend=residents.update(pos,time,dt);sights.update(pos,time,night,aviation.ride);aviation.update(pos,time,night)
+ stream(pos.x,pos.z);countryside(pos.x,pos.z,time);towns.update(pos,motion);friend=residents.update(pos,time,dt);sights.update(pos,time,night,aviation.ride);aviation.update(pos,time,night)
  }
  if(gpu&&!room){
  const stand=localGrove(pos.x,pos.z)

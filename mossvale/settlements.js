@@ -1,4 +1,5 @@
-import {plantGiants,localGrove} from './giants.js'
+import {village as treetopPlan,clearing} from './treetops.js?v=21'
+import {plantGiants,localGrove} from './giants.js?v=21'
 import {reserved as landmark} from './sites.js'
 import {surface} from './surfaces.js'
 import * as T from './assets/three.module.min.js'
@@ -310,7 +311,10 @@ function builder(art){
  }
  function grove(i,j){
  const X=i*24,Z=j*24
- giants.push(...plantGiants(i,j,put,foliage))
+ giants.push(...plantGiants(i,j,put,foliage,(g,t)=>{
+  const plan=treetopPlan(g)
+  return clearing(plan,t)?plan.level:null
+ }))
  // Shattered waystones and old garden pillars near woodland edges.
  const rx=X+9,rz=Z+11,t=district(rx,rz)
  if(!reserved(rx,rz)&&hypot(rx,rz)>60&&seed(i,j,297)>.805&&!onRoad(rx,rz)&&abs(channel(rx,rz))>11&&(!t||hypot(t.x-rx,t.z-rz)>26)){

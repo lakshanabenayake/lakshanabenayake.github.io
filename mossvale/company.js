@@ -45,7 +45,7 @@ export function makeParty(classic,art,spec,paints){
  let prior='',age=0,duration=.18
  function resetBlend(){prior='';age=0}
  function blend(m,dt){
-  const mode=m.action?.kind||(m.climbing?'climb':m.glide?'glide':m.height>.01?'air':'stride')
+  const mode=m.transit?.kind||m.action?.kind||(m.climbing?'climb':m.glide?'glide':m.height>.01?'air':'stride')
   const changed=prior!==mode
   if(changed){
    duration=mode==='hang'?.105:mode==='stride'?.13:mode==='glide'?.23:.175

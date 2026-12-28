@@ -78,9 +78,10 @@ export function trunkHit(x,z,pad=0,feet=-Infinity){
 
 // Twelve shared silhouettes. Dimensions below are in metres before per-tree scaling.
 const models=new Map()
-function model(kind,variant){
+function model(kind,variant,trim=-20){
  const id=kind*3+variant
- if(models.has(id))return models.get(id)
+ const key=id+':'+trim
+ if(models.has(key))return models.get(key)
  const [,,H,R]=kinds[kind],oak=kind===3,leaf=kind===2
  const positions=[],colors=[],uv=[],indices=[],sprays=[],ink=new T.Color()
  function vertex(p,c,u,v){
@@ -142,7 +143,7 @@ function model(kind,variant){
   }
   for(const back of [false,true]){
    parasol(1,H,back)
-   parasol(.52,H*.51,back)
+   parasol(trim===-17?.39:.52,H*(trim===-17?.39:.51),back)
   }
  }else{
   for(let j=0;j<9;j++){
@@ -151,6 +152,7 @@ function model(kind,variant){
     [dx*d,.04,dz*d,R*.19],[dx*d*1.15,-.84,dz*d*1.15,.1]],8,trunk,true)
   }
   for(let j=0;j<18;j++){
+   if(abs(j-trim)<=3)continue
    const a=j*2.399+variant,t=j/18,dx=cos(a),dz=sin(a)
    const d=(oak?7.8:5.5)*(.81+seed(id,j,34)*.52)*(1-.49*t*t)
    const y=H*(.21+.74*t),r=R*(.28-.14*t)
@@ -182,19 +184,25 @@ function model(kind,variant){
  }
  g.userData={giant:true,sculpt:true,shades,kind}
  const result={g,sprays}
- models.set(id,result);return result
+ models.set(key,result);return result
 }
 
-export function plantGiants(i,j,put,foliage){
+export function plantGiants(i,j,put,foliage,prune){
  const X=i*24,Z=j*24,stand=localGrove(X+12,Z+12),list=[]
  if(!stand)return list
  for(const t of stand.trees){
   const {x,y,z,h,r,angle,kind,variant}=t
   if(x<X||z<Z||x>=X+24||z>=Z+24)continue
-  list.push(t)
-  const {g,sprays}=model(kind,variant),sx=r/kinds[kind][3],sy=h/kinds[kind][2]
+  const level=prune?.(stand,t)
+  // Lift the parasol above the roofs and keep the lower leaf below the spans.
+  const leaf=kind===2&&level!=null
+  const height=leaf?Math.max(h,level-y+8):h
+  list.push(level==null?t:{...t,h:height,level,leafTier:leaf?.39:.51})
+  const trim=level==null?-20:leaf?-17:round(((level-y-2)/h-.21)*24/3)*3
+  const {g,sprays}=model(kind,variant,trim),sx=r/kinds[kind][3],sy=height/kinds[kind][2]
   put(g,0xffffff,x,y,z,sx,sy,sx,0,0,angle)
   for(const [u,v,w,W,H,type,tone] of sprays){
+   if(level!=null&&abs(y+v*sy-level)<5.7)continue
    foliage.push([x+sx*(cos(angle)*u+sin(angle)*w),y+v*sy,z+sx*(cos(angle)*w-sin(angle)*u),W*sx,H*sy,type,tone])
   }
   for(let k=0;k<16;k++){

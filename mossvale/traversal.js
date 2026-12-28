@@ -27,7 +27,7 @@ export function makeTraversal(nearby,height){
  function face(p,m,zone=0){
   let best=null
   for(const s of nearby(p.x,p.z,3,zone)){
-   if(s.tree||s.shape==='steps'||s===m.perch)continue
+   if(s.base!=null&&p.y+m.height<s.base||s.tree||s.shape==='steps'||s===m.perch)continue
    const u=p.x-s.x,v=p.z-s.z,round=s.shape==='turret'
    let nx=0,nz=0,x,z,gap
    if(round){
@@ -175,7 +175,7 @@ export function makeTraversal(nearby,height){
    }
    // Slide around solid drums and under eaves. Keep the tangential speed.
    for(const s of nearby(p.x,p.z,2,zone)){
-    if(s.shape==='steps'||s===b.origin&&b.age<.35)continue
+    if(s.base!=null&&y<s.base||s.shape==='steps'||s===b.origin&&b.age<.35)continue
     const x=p.x-s.x,z=p.z-s.z
     const top=height(s,p.x,p.z)
     if(!s.tree&&y>=s.h-.03&&top>y&&b.age>.15){

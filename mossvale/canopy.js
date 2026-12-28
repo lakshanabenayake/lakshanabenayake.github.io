@@ -1,6 +1,6 @@
 // Branches and roofs share one world-space lookup for climbing, landing and walking.
-import {trunkHit} from './giants.js'
-import {makeTraversal} from './traversal.js?v=20'
+import {trunkHit} from './giants.js?v=21'
+import {makeTraversal} from './traversal.js?v=21'
 import * as T from './assets/three.module.min.js'
 import {elevation} from './range.js'
 const {min,max,abs,sin,cos,hypot,PI,floor}=Math
@@ -58,6 +58,9 @@ export function makeCanopy(scene,keeps=[]){
    visible.get(s)?.removeFromParent();visible.delete(s)
   }
  }
+ function house(x,y,z,name){
+  return register({x,z,w:2.17,d:2.17,h:y+2.57,base:y,shape:'spire',peak:2.16,name})
+ }
  function roof(x,z,w,d,h,name,shape='flat',peak=0){
   return register({x,z,w,d,h,name,shape,peak})
  }
@@ -74,16 +77,20 @@ export function makeCanopy(scene,keeps=[]){
  }
  // Tall trees have a sequence of reachable perches. Leave a clear space
  // between each pair for climbing, swinging and gliding.
- function giant({x,y,z,r,h,kind,angle}){
+ function giant({x,y,z,r,h,kind,angle,level,leafTier=.51}){
   const clear=[]
   const top=kind===2?h+.5:h+1.42
   if(kind===2){
-   clear.push(register({x,z,w:2.27,d:2.27,h:y+h*.51+.24,tree:true,radius:r,shape:'crown',leaf:true,name:'clover leaf'}))
+   clear.push(register({x,z,w:2.27,d:2.27,h:y+h*leafTier+.24,tree:true,radius:r,shape:'crown',leaf:true,name:'clover leaf'}))
   }
   for(let k=1;kind!==2&&k*13<top-5;k++){
    const a=angle+k*2.37
    const forks=[a,a+2.76].map(dir=>({dx:cos(dir),dz:sin(dir),len:5.7}))
-   clear.push(register({x,z,w:7,d:7,h:y+13*k,tree:true,forks,radius:r,name:'high bough'}))
+   let forkY=y+13*k
+   if(level!=null&&forkY>level-2&&forkY<level+5){
+    forkY=level+5<y+top-3?level+5:level-2.6
+   }
+   clear.push(register({x,z,w:7,d:7,h:forkY,tree:true,forks,radius:r,name:'high bough'}))
   }
   const w=kind===2?4.95:2.54
   clear.push(register({x,z,w,d:w,h:y+top,tree:true,radius:r,shape:'crown',name:'giant crown'}))
@@ -168,7 +175,8 @@ export function makeCanopy(scene,keeps=[]){
   }
  }
  function at(x,z,feet,allow=.12,zone=0){
-  let hit=null
+  let hit=!zone&&scene.userData.canopy?.towns?.floor(x,z,feet,allow)||null
+  if(hit&&feet<hit.h+2.4)return hit
   const cell=cells.get(key(floor(x/12),floor(z/12)))
   if(cell)for(const s of cell){
    if((s.zone||0)!==zone)continue
@@ -194,6 +202,7 @@ export function makeCanopy(scene,keeps=[]){
    if(!cell)continue
    for(const s of cell){
     if((s.zone||0)!==zone)continue
+    if(s.base!=null&&p.y<s.base-.3)continue
     const u=p.x-s.x,v=p.z-s.z
     const tower=s.shape==='turret'
     const dist=tower?max(0,hypot(u,v)-s.w-.44):s.tree?max(0,hypot(u,v)-(s.radius||0)):hypot(max(0,abs(u)-s.w),max(0,abs(v)-s.d))
@@ -258,7 +267,7 @@ export function makeCanopy(scene,keeps=[]){
   }
   for(const [s,root] of visible)if(!active.has(s)){root.removeFromParent();visible.delete(s)}
  }
- return scene.userData.canopy={at,target,tree,giant,blocked:trunkHit,crown,cliff,roof,village,update,nearby,height,trail:makeTraversal(nearby,height),get size(){return cells.size}}
+ return scene.userData.canopy={at,target,house,tree,giant,blocked:trunkHit,crown,cliff,roof,village,update,nearby,height,trail:makeTraversal(nearby,height),get size(){return cells.size}}
 }
 export function climbStep(p,m,dt){
  const a=m.climbing,r=a.route
