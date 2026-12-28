@@ -15,6 +15,11 @@
     [hidden]{display:none!important}
     #run,#cancel,#copy{color:#a6eaff;background:#10355b;border:1px solid #72cbff77}
     input{width:100%;background:#06152a;color:white;border:1px solid #6986a7;padding:10px;border-radius:8px;margin-bottom:8px}
+    #relayPanel{margin-bottom:12px;color:#c0dcff;font-size:14px}
+    #relayPanel summary{cursor:pointer;font-weight:bold;color:#89dfff}
+    #relayPanel label,#relayPanel small{display:block;margin:8px 0;font-size:14px}
+    #relayPanel select{width:100%;padding:10px;color:white;background:#06152a;border:1px solid #6986a7;border-radius:8px;font-size:16px}
+    #relayPanel a{display:inline;padding:0;font-size:inherit}
     #share{margin:10px 0}
     #device{margin:22px 0 10px;padding-top:16px;border-top:1px solid #75baff55}
     p{font-size:15px;margin:10px 0 16px}
@@ -30,6 +35,7 @@
   <b>SKYBOUND / 1 VS 1</b>
   <h1>Connection check</h1>
   <p>Measure ping with a friend on another network. Share the link privately. A direct connection can reveal your IP addresses to each other.</p>
+  <details id="relayPanel"></details>
   <output aria-live="polite" id="friendResult"></output>
   <button id="probe">Create private test link</button>
   <div id="share" hidden>
@@ -44,12 +50,13 @@
   <a href="./">Play SkyBound</a>
 </main>
 <script type="module">
-  import {friendLink} from './peer.js'
+  import {friendLink,mountRelay} from './peer.js'
   import {fastest,loadRegions} from './regions.js'
   const site='https://skybound-skyline-run.lakshan-aben-0534.chatgpt.site'
   const api=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
   const output=document.querySelector('#result'),button=document.querySelector('#run')
   const $=id=>document.getElementById(id)
+  const readRelay=mountRelay($('relayPanel'))
   let invitation=/^#probe=([A-HJ-NP-Z2-9]{7})$/.exec(location.hash)?.[1]
   if(invitation)$('probe').textContent='Join private ping test'
   $('copy').onclick=async()=>{
@@ -57,6 +64,9 @@
     catch{$('url').select()}
   }
   $('probe').onclick=async()=>{
+    const relay=readRelay()
+    if(relay===false)return
+    $('relayPanel').hidden=true
     const key=crypto.randomUUID().replaceAll('-','')
     let code=invitation,link,stopped=false,ended=false,joined=false
     const results=$('friendResult'),samples=[]
@@ -106,17 +116,17 @@
         ms=>{
           samples.push(ms)
           results.textContent='Testing your route · '+samples.length+' / 20'
-        },message=>{results.textContent=message})
+        },message=>{results.textContent=message},relay)
       while(!ended&&!stopped&&performance.now()<until&&samples.length<20)await pause(100)
       if(stopped)return
       if(samples.length<10){
-        results.textContent='No stable direct route. SkyBound can still use the room server. Run the device check below for server latency.'
+        results.textContent=(relay?'No stable route. Check both TURN credentials and quota.':'No stable direct route. Try the free TURN relay.')+' SkyBound can still use the room server.'
         return
       }
       samples.sort((a,b)=>a-b)
       const median=(samples[Math.floor((samples.length-1)/2)]+samples[Math.floor(samples.length/2)])/2
       const p95=samples[Math.ceil(samples.length*.95)-1]
-      results.textContent='P2P · '+path+' · '+samples.length+' samples\n'+median.toFixed(1)+' ms median · '+p95.toFixed(1)+' ms p95\n'+(median<100?'Median under 100 ms':'Median at or above 100 ms')
+      results.textContent=(path.startsWith('TURN')?'':'P2P · ')+path+' · '+samples.length+' samples\n'+median.toFixed(1)+' ms median · '+p95.toFixed(1)+' ms p95\n'+(median<100?'Median under 100 ms':'Median at or above 100 ms')
       // Let the other player finish their final echo before cleanup.
       await pause(900)
     }catch{
@@ -127,13 +137,16 @@
       link?.close()
       leave()
       $('cancel').hidden=$('share').hidden=true
-      $('probe').hidden=button.hidden=false
+      $('relayPanel').hidden=$('probe').hidden=button.hidden=false
       $('probe').textContent='Create private test link'
       if(invitation)history.replaceState(null,'',location.pathname)
       invitation=undefined
     }
   }
   button.onclick=async()=>{
+    const relay=readRelay()
+    if(relay===false)return
+    $('relayPanel').hidden=true
     $("probe").disabled=true
     button.disabled=true
     let endpoint=api
@@ -156,9 +169,9 @@
       output.textContent='Connecting two local WebRTC peers…'
       const first=await request('sync',host,{seq:1})
       const samples=[]
-      let stopped=false,turn=0
-      links.push(friendLink(first,host,endpoint,()=>{},()=>{stopped=true}))
-      links.push(friendLink(joined,friend,endpoint,s=>{turn=s.tick},()=>{stopped=true},ms=>samples.push(ms)))
+      let stopped=false,turn=0,route=''
+      links.push(friendLink(first,host,endpoint,()=>{},()=>{stopped=true},undefined,undefined,relay))
+      links.push(friendLink(joined,friend,endpoint,s=>{turn=s.tick;route=s.path},()=>{stopped=true},ms=>samples.push(ms),undefined,relay))
       const until=performance.now()+25000
       while(!stopped&&performance.now()<until&&(samples.length<7||turn<60))
         await new Promise(done=>setTimeout(done,100))
@@ -166,8 +179,8 @@
       links.forEach(link=>link.close())
       samples.sort((a,b)=>a-b)
       return samples.length>=7&&turn>=60
-        ? 'P2P loopback · '+samples[Math.floor(samples.length/2)].toFixed(1)+' ms median · '+turn+' ticks'
-        : 'Direct unavailable · Server mode'
+        ? (route?.startsWith('TURN')?route+' loopback':'P2P loopback')+' · '+samples[Math.floor(samples.length/2)].toFixed(1)+' ms median · '+turn+' ticks'
+        : (relay?'TURN unavailable · Check credentials and quota':'Direct unavailable')+' · Server mode'
     }
     function connect(key){
       const url=new URL(endpoint, location.href)
@@ -239,6 +252,7 @@
         try{await request('leave',host);output.textContent+='\nTest room closed.'}
         catch{output.textContent+='\nTest room will expire automatically.'}
       }
+      $("relayPanel").hidden=false
       $("probe").disabled=false
       button.disabled=false
     }
