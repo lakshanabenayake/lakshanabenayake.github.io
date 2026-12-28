@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lecture 7 — Short Note | Study Notes</title>
+<meta name="description" content="Quick exam revision notes on sampling, reservoir sampling, Bloom filters, Count-Min Sketch, association rules, Apriori and FP-Growth.">
+<script src="../../../../theme.js?v=1"></script><link rel="stylesheet" href="../../../../style.css?v=2">
+<style>
+:root{--lesson-sans:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+body{font-family:var(--lesson-sans)}
+.reading{max-width:1170px;grid-template-columns:minmax(0,760px) minmax(180px,220px);gap:52px;padding-top:34px}
+.lesson{font-size:16px;line-height:1.72;color:var(--ink);font-family:var(--lesson-sans);min-width:0}
+.lesson h1,.lesson h2,.lesson h3{font-family:inherit;font-weight:650;letter-spacing:-.025em;color:var(--ink)}
+.lesson h1{font-size:clamp(29px,4vw,37px);line-height:1.24}
+.lesson h2{font-size:clamp(22px,3vw,26px);line-height:1.35;margin:0 0 12px}
+.lesson h3{font-size:19px;line-height:1.45;margin:22px 0 8px}
+.lesson p{margin:0 0 14px}.lesson .intro{font-size:16px;line-height:1.72;margin:15px 0 24px;color:var(--body)}
+.lesson section{padding-top:24px;margin-top:30px}.lesson .eyebrow{font:600 12px/1.5 var(--lesson-sans);letter-spacing:.035em;color:var(--muted)}
+.lesson ul,.lesson ol{margin:8px 0 16px;padding-left:23px}.lesson li{margin:4px 0}.lesson strong{font-weight:650}
+.lesson .slide-ref{margin:0 0 14px;color:var(--muted);font-size:12px}
+.lesson .diagram,.demo{border:1px solid var(--line);border-radius:12px;padding:18px;margin:18px 0 24px;overflow:hidden}
+.lesson .diagram h3,.demo h3{font-size:16px;margin:0 0 12px;letter-spacing:0}
+.lesson figcaption,.note{color:var(--muted);font-size:13px;line-height:1.55;margin:10px 0 0}
+.lesson .block{border-radius:8px;min-height:0;padding:11px 8px;font-size:13px;overflow-wrap:anywhere}
+.lesson .block small{font-size:11px}
+.lesson .twocol{gap:15px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.flowline{display:flex;align-items:center;gap:7px;justify-content:center}
+.flowline .block{flex:1;min-width:0}.flowline .arrow{flex:none;font-size:17px}
+.fillblue{background:var(--solid-blue);color:white;border-color:var(--solid-blue)}.fillteal{background:var(--solid-teal);color:white;border-color:var(--solid-teal)}.fillamber{background:#b66d19;color:white;border-color:#b66d19}
+.fillblue small,.fillteal small,.fillamber small{color:white}
+.diagram svg{display:block;width:100%;height:auto;max-width:590px;margin:auto;font-family:var(--lesson-sans)}
+.diagram svg text{fill:var(--ink)}
+.diagram svg .white{fill:#fff}.diagram svg .muted{fill:var(--muted)}.diagram svg .line{stroke:var(--muted);stroke-width:1.6;fill:none}
+.diagram svg .b{fill:var(--bluefill);stroke:var(--blue)}.diagram svg .g{fill:var(--tealfill);stroke:var(--teal-border)}
+.diagram svg .boxneutral{fill:var(--pale);stroke:var(--line)}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.metric{border:1px solid var(--line);border-radius:10px;padding:13px 14px;min-width:0}
+.metric span,.readout span{font-size:12px;color:var(--muted);display:block}
+.metric strong,.readout strong{font-size:clamp(23px,4vw,30px);line-height:1.25;display:block;margin:3px 0;color:var(--ink);font-variant-numeric:tabular-nums}
+.metric strong.blueval{color:var(--link)}.metric strong.tealval,.readout strong{color:var(--teal)}
+.key-point{border-left:3px solid var(--blue);background:var(--pale);border-radius:0 8px 8px 0;padding:13px 15px;margin:16px 0}
+.lesson table{font-size:14px}.lesson th{font:650 13px/1.5 var(--lesson-sans)}.lesson td,.lesson th{padding:10px 12px 10px 5px}.lesson td:first-child{font-weight:550}
+.formula{display:block;overflow-x:auto;background:var(--pale);border:1px solid var(--line);border-radius:9px;padding:12px 15px;margin:13px 0 17px;font:600 16px/1.65 var(--lesson-sans);font-variant-numeric:tabular-nums}
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.days .block{padding:8px 4px}
+.workers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.worker{padding:9px 6px;border:1px dashed var(--muted);border-radius:8px;text-align:center;font-size:12px;min-width:0}
+.worker .block{padding:7px 3px}.worker .down{font-size:16px;color:var(--muted)}
+.failed{background:var(--danger-fill);color:var(--danger-text);border:1px solid var(--danger-border)}
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end;margin:10px 0}
+.barcol{text-align:center;font-size:12px;line-height:1.5}.barzone{height:138px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}.barzone b{font-size:12px}.barzone i{display:block;width:min(60px,75%);border-radius:5px 5px 0 0;background:var(--solid-teal)}.barzone i.skew{background:#c88828}.barcol small{display:block;color:var(--muted);font-size:11px}
+.partitions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.partitions .block{font-size:12px}
+.demo label{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:14px;font-weight:550}
+.demo input[type=range]{width:100%;accent-color:var(--blue);margin:12px 0 18px}
+.demo input[type=number],.demo select{font:inherit;width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);padding:8px}
+.demo .field{margin:0 0 12px}
+.demo input:focus-visible,.demo select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.progress{display:flex;height:28px;border-radius:6px;overflow:hidden;background:var(--pale);color:#fff}
+.progress span{display:grid;place-items:center;font-size:12px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden}
+.progress .serial{background:#b66d19}.progress .parallel{background:var(--solid-teal)}
+.legend{display:flex;justify-content:space-between;margin:6px 0 18px;color:var(--muted);font-size:12px}.dot{display:inline-block;height:9px;width:9px;border-radius:2px;margin-right:5px}
+.readout{padding:12px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.readout .single{grid-column:1/-1}
+.lesson details{border:1px solid var(--line);border-radius:10px;padding:12px 15px;margin:12px 0}
+.lesson summary{cursor:pointer;font-weight:600;color:var(--ink)}.lesson details p{margin:12px 0 2px}.lesson details[open]{background:var(--pale)}
+.toc{max-height:calc(100vh - 115px);overflow:auto;top:87px;margin-top:42px;font-family:var(--lesson-sans)}.toc a{font-size:13px;line-height:1.5;margin:8px 0}
+.toc .group{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-top:15px}
+.lesson-end{display:flex;justify-content:space-between;gap:16px;margin:30px 0;font-size:14px}
+@media(max-width:900px){.reading{grid-template-columns:minmax(0,1fr);gap:0;max-width:810px}.toc{position:static;max-height:none;margin:0 0 22px;border-radius:10px}.toc a{display:inline-block;margin:4px 12px 4px 0}.toc .group{margin-top:9px}.reading article{grid-row:2}}
+@media(max-width:600px){.reading{padding:22px 16px 50px}.lesson .diagram,.demo{padding:12px}.lesson .twocol,.split{gap:8px}.flowline{flex-wrap:wrap;gap:5px}.flowline .block{flex:1 1 80px;padding:8px 4px}.flowline .arrow{transform:none;font-size:14px}.lesson .block{padding:8px 4px;font-size:12px}.worker{padding:6px 3px}.workers{gap:5px}.worker .block{font-size:10px}.lesson td,.lesson th{min-width:95px;font-size:13px}.lesson .breadcrumbs{font-size:12px}.barzone{height:125px}.readout{gap:8px}}
+@media print{body,.lesson{color:#0f172a;font-size:11pt}.reading{display:block;max-width:none;padding:0}.lesson h1{font-size:26pt}.lesson h2{font-size:19pt}.lesson .diagram,.demo,.formula,.key-point{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.demo input,.demo select{display:none}.lesson details>p{display:block!important}}
+
+.demo .buttons{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.demo button{font:600 13px/1.4 var(--lesson-sans);padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--paper);cursor:pointer}
+.demo button:hover{background:var(--bluefill);border-color:var(--blue)}
+.demo button[aria-pressed=true],.demo button.primary{background:var(--solid-teal);color:#fff;border-color:var(--solid-teal)}
+.demo button:disabled{opacity:.45;cursor:not-allowed}
+.cells{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:6px;margin:10px 0}
+.cell{min-height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--pale);font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;position:relative;padding:5px}
+.cell small{display:block;font-weight:400;font-size:10px;color:var(--muted)}
+.cell.on{background:var(--success-fill);border-color:var(--teal-border);color:var(--success-text)}
+.cell.hit{outline:2px solid var(--blue);outline-offset:-2px}
+.cell.miss{outline:2px solid var(--amber-border);outline-offset:-2px}
+.cell.shared{background:var(--amber-fill);border-color:var(--amber-border);color:var(--amber-text)}
+.cell.pending{opacity:.48}.status{padding:12px;border-radius:8px;background:var(--pale);margin:12px 0;color:var(--ink)}
+.status.good{background:var(--success-fill);color:var(--success-text)}.status.warn{background:var(--amber-fill);color:var(--amber-text)}
+.counter-grid{display:grid;grid-template-columns:40px repeat(5,minmax(0,1fr));gap:6px;align-items:center;margin:12px 0}
+.counter-grid .gridlabel{text-align:center;font-size:12px;color:var(--muted)}
+.sampletypes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sampletype{border:1px solid var(--line);border-radius:8px;padding:12px}
+.sampletype .dots{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:12px 0}
+.sampletype i{width:100%;aspect-ratio:1;border-radius:50%;background:var(--surface-2);max-width:18px;justify-self:center}
+.sampletype i.pick{background:var(--solid-teal)}.sampletype i.g2:not(.pick){background:var(--blue-border)}.sampletype i.g3:not(.pick){background:var(--amber-fill-strong)}
+.sampletype strong{font-size:13px;display:block;color:var(--ink)}
+.sampletype p{font-size:12px;margin:0;line-height:1.45;color:var(--muted)}
+.mini-bar{height:14px;background:var(--pale);border-radius:5px;overflow:hidden;margin:6px 0 12px}.mini-bar span{height:100%;display:block;background:var(--solid-teal);border-radius:5px}
+.tree-node{fill:var(--pale);stroke:var(--line);stroke-width:1.3}.tree-good{fill:var(--success-fill);stroke:var(--teal-border)}.tree-bad{fill:var(--danger-fill);stroke:var(--danger-border)}
+.demo .field label{margin-bottom:3px}
+@media(max-width:600px){.sampletypes{grid-template-columns:1fr}.sampletype .dots{max-width:180px}.cells{gap:3px}.cell{min-height:34px;font-size:13px;padding:3px}.cell small{font-size:9px}.counter-grid{grid-template-columns:32px repeat(5,minmax(0,1fr));gap:4px}}
+@media print{.demo button,.buttons{display:none!important}.toc{display:none!important}}
+
+.lesson .quick-nav{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 16px}.quick-nav a{display:inline-block;text-decoration:none;line-height:1.4;font-size:13px;font-weight:600;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--link)}.quick-nav a:hover{background:var(--bluefill);border-color:var(--blue)}
+.lesson section{margin-top:24px;padding-top:20px}.lesson h3{margin-top:18px}.lesson .formula{padding:9px 12px;margin:9px 0 12px}.lesson p{margin-bottom:10px}.lesson .key-point{margin:12px 0}.lesson .table-wrap{margin:8px 0 14px}.lesson .formula small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+@media print{.quick-nav{display:none!important}.lesson section{margin-top:14px;padding-top:12px}}
+</style></head>
+<body><a class="skip" href="#main">Skip to content</a><header><div class="header-inner"><a class="brand" href="../../../../">Study Notes.</a><span class="header-module">IN 4411 / Big Data Analytics</span></div></header>
+<main id="main" class="reading"><article class="lesson">
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../../">Study Notes</a><span class="sep">/</span><a href="../../../">Semester 7</a><span class="sep">/</span><a href="../../">Big Data Analytics</a><span class="sep">/</span><a href="../">Lecture 7</a><span class="sep">/</span><span aria-current="page">Short Note</span></nav>
+<p class="eyebrow">IN 4411 / Lecture 07</p><h1>Scalable Data Summarisation and Pattern Mining — Short Note</h1>
+<p class="intro">Quick exam revision: what each technique does, how it works, essential formulas and common exam traps.</p>
+<div class="quick-nav"><a href="../">← Full lecture with worked examples</a><a href="../../">All lectures</a></div>
+<section id="sampling"><h2>1. Sampling</h2>
+<p><strong>Sampling</strong> analyses a subset of data. <strong>Approximate algorithms</strong> maintain compact summaries, often processing every event. Exact processing uses the full dataset.</p>
+<ul><li><strong>Simple random:</strong> every record has an equal chance.</li><li><strong>Stratified:</strong> divide into groups and sample each.</li><li><strong>Convenience:</strong> easily accessible records; can be biased.</li></ul>
+<h3>Reservoir Sampling (Algorithm R)</h3><p>Maintains one uniform random sample of size k from a stream of unknown length.</p>
+<ol><li>Keep the first k items.</li><li>For the i-th item (i &gt; k), choose j uniformly from 1 to i.</li><li>If j ≤ k, replace slot j; otherwise discard.</li></ol>
+<div class="formula">P(included) = k/n <small>For n ≥ k; if n &lt; k, retain all n items. Memory O(k), one pass.</small></div>
+<div class="key-point"><strong>Remember:</strong> All events undergo cheap selection; only the retained records undergo sample-based analytics. The reservoir is not the latest k records. Used in clickstreams, network traffic, logs and IoT.</div></section>
+<section id="bloom"><h2>2. Bloom Filter</h2>
+<p><strong>Membership:</strong> Has this item been seen? Use a bit array of m zeros and k hash functions.</p>
+<ul><li>Insert: set each mapped bit to 1.</li><li>Query: any 0 → definitely absent; all 1s → possibly present.</li></ul>
+<div class="formula">p ≈ (1 − e<sup>−kn/m</sup>)<sup>k</sup><br>Optimal k ≈ (m/n) ln 2<br>Required m ≈ −n ln(p)/(ln 2)²<small>n = distinct inserted items; p = false-positive probability.</small></div>
+<p><strong>False positives possible; no false negatives</strong> in standard insertion-only use. More bits generally reduce false positives; more items increase them. Standard Bloom filters cannot safely delete bits. Used in database lookups, crawling and duplicate screening.</p></section>
+<section id="cms"><h2>3. Count-Min Sketch (CMS)</h2>
+<p><strong>Frequency:</strong> How often has an item appeared? Fixed d × w counter matrix; one deterministic hash function per row.</p><ul><li>Insert: increment all d mapped counters.</li><li>Query: take the minimum of those d counters.</li></ul>
+<div class="formula">Estimate = min(12, 9, 11) = 9<br>w = ⌈e/ε⌉ &nbsp; · &nbsp; d = ⌈ln(1/δ)⌉<small>ε: additive error fraction; δ: failure probability. Memory O(wd) counters.</small></div>
+<p>Wider rows reduce collision error; greater depth improves confidence. Under standard assumptions, estimate ≤ actual count + ε × total count with probability ≥ 1 − δ.</p>
+<div class="key-point"><strong>Cells are not reserved for specific items.</strong> Hash collisions allow Apple and Mango to increment the same counter. CMS can overestimate, but cannot underestimate in an insertion-only stream. It does not independently list the items.</div></section>
+<section id="rules"><h2>4. Frequent Itemsets &amp; Association Rules</h2>
+<p>A transaction is a collection of items. A frequent itemset meets minimum support. Rule X → Y describes association, not causation.</p>
+<div class="formula">Support(X) = count(X) / N<br>Confidence(X → Y) = Support(X ∪ Y) / Support(X)<br>Lift(X → Y) = Confidence(X → Y) / Support(Y)</div>
+<p><strong>Example:</strong> In five transactions, Bread appears four times, Milk four times, and both appear three times.</p>
+<div class="table-wrap"><table><thead><tr><th>Measure</th><th>Calculation</th><th>Meaning</th></tr></thead><tbody><tr><td>Support</td><td>3/5 = 60%</td><td>Overall co-occurrence</td></tr><tr><td>Confidence</td><td>3/4 = 75%</td><td>Conditional probability</td></tr><tr><td>Lift</td><td>0.75/0.80 = 0.9375</td><td>Compare with baseline</td></tr></tbody></table></div>
+<p><strong>Lift &gt; 1:</strong> positive association; <strong>= 1:</strong> independent; <strong>&lt; 1:</strong> negative association. High confidence alone does not imply a strong association.</p></section>
+<section id="mining"><h2>5. Apriori vs FP-Growth</h2>
+<p><strong>Apriori principle:</strong> If an itemset is frequent, all its non-empty subsets must be frequent. If any subset is infrequent, prune all its supersets.</p>
+<div class="stack"><div class="block teal">Count 1-itemsets → retain frequent items</div><div class="down">↓</div><div class="block blue">Generate 2-itemsets → prune and count</div><div class="down">↓</div><div class="block">Generate larger candidates → repeat until none survive</div></div>
+<p><strong>FP-Growth:</strong> Count items, remove infrequent ones, order remaining items by descending frequency, build a compressed FP-tree with shared prefixes, then mine conditional patterns.</p>
+<div class="table-wrap"><table><thead><tr><th>Apriori</th><th>FP-Growth</th></tr></thead><tbody><tr><td>Candidate generation and pruning</td><td>Tree compression and conditional mining</td></tr><tr><td>Multiple scans; expensive with many candidates</td><td>Typically two scans to build tree; often faster on dense data</td></tr></tbody></table></div></section>
+<section id="recall"><h2>6. Final exam recall</h2><div class="table-wrap"><table><thead><tr><th>Question</th><th>Technique</th></tr></thead><tbody><tr><td>Which records should we keep?</td><td>Reservoir Sampling</td></tr><tr><td>Have we seen this key?</td><td>Bloom Filter</td></tr><tr><td>How often has it appeared?</td><td>Count-Min Sketch</td></tr><tr><td>Which items occur together?</td><td>Apriori / FP-Growth</td></tr></tbody></table></div>
+<div class="key-point"><strong>Do not confuse:</strong> Bloom sets bits and tests membership; CMS increments counters and estimates counts. Reservoir sampling stores actual records. Apriori prunes supersets; FP-Growth compresses frequent prefixes.</div></section>
+<p class="source">Condensed from <a href="../">Lecture 7</a> and its follow-up explanations.</p>
+<div class="lesson-end"><a href="../">← Full Lecture 7</a><a href="../../">All lectures</a></div>
+</article><aside class="toc" aria-label="Table of contents"><strong>On this page</strong><a href="#sampling">1. Sampling &amp; reservoir</a><a href="#bloom">2. Bloom Filter</a><a href="#cms">3. Count-Min Sketch</a><a href="#rules">4. Support, confidence &amp; lift</a><a href="#mining">5. Apriori &amp; FP-Growth</a><a href="#recall">6. Exam recall</a><button class="print" type="button" id="print-note">Print / save as PDF</button></aside>
+</main><footer><span>Study Notes / Lakshan Abenayake</span><a href="../../../../">All semesters</a></footer><script>document.getElementById('print-note').addEventListener('click',()=>window.print());</script></body></html>
