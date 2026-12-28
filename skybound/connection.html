@@ -50,7 +50,7 @@
   <a href="./">Play SkyBound</a>
 </main>
 <script type="module">
-  import {friendLink,mountRelay} from './peer.js'
+  import {friendLink,mountRelay} from './peer.js?v=577'
   import {fastest,loadRegions} from './regions.js'
   const site='https://skybound-skyline-run.lakshan-aben-0534.chatgpt.site'
   const api=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
@@ -95,7 +95,7 @@
       joined=true
       if(stopped)return
       if(!invitation){
-        $('url').value=location.origin+location.pathname+'#probe='+code
+        $('url').value=location.origin+location.pathname+'?v=577#probe='+code
         $('share').hidden=false
         $('copy').textContent='Copy test link'
         results.textContent='Waiting for a friend · Link expires in 3 minutes'
@@ -139,7 +139,7 @@
       $('cancel').hidden=$('share').hidden=true
       $('relayPanel').hidden=$('probe').hidden=button.hidden=false
       $('probe').textContent='Create private test link'
-      if(invitation)history.replaceState(null,'',location.pathname)
+      if(invitation)history.replaceState(null,'',location.pathname+location.search)
       invitation=undefined
     }
   }
