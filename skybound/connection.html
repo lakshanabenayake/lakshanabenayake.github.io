@@ -12,6 +12,14 @@
     h1{font:900 italic 32px/1 system-ui;margin:20px 0}
     p{color:#c0dcff}
     button,a{display:block;font:bold 16px system-ui;padding:14px;text-align:center;border:0;border-radius:8px;color:#0a1d3f;background:#ffc344;width:100%;cursor:pointer}
+    [hidden]{display:none!important}
+    #run,#cancel,#copy{color:#a6eaff;background:#10355b;border:1px solid #72cbff77}
+    input{width:100%;background:#06152a;color:white;border:1px solid #6986a7;padding:10px;border-radius:8px;margin-bottom:8px}
+    #share{margin:10px 0}
+    #device{margin:22px 0 10px;padding-top:16px;border-top:1px solid #75baff55}
+    p{font-size:15px;margin:10px 0 16px}
+    h1{margin-bottom:14px}
+    main{margin:24px 0}
     button:disabled{opacity:.6}
     a{color:#89dfff;background:transparent}
     output{display:block;white-space:pre-line;padding-bottom:12px;font-variant-numeric:tabular-nums}
@@ -21,7 +29,16 @@
 <main>
   <b>SKYBOUND / 1 VS 1</b>
   <h1>Connection check</h1>
-  <p>Two temporary players on this device check WebRTC, then switch to WebSockets and HTTPS. Direct play here is a loopback test. For your real ping, check the in-game meter with a friend. Aim for under 100 ms.</p>
+  <p>Measure ping with a friend on another network. Share the link privately. A direct connection can reveal your IP addresses to each other.</p>
+  <output aria-live="polite" id="friendResult"></output>
+  <button id="probe">Create private test link</button>
+  <div id="share" hidden>
+    <input id="url" aria-label="Private test link" readonly>
+    <button id="copy">Copy test link</button>
+  </div>
+  <button id="cancel" hidden>Stop test</button>
+  <div id="device"><b>THIS DEVICE</b></div>
+  <p>Check WebRTC locally and measure server latency. Only the private test measures ping to a friend.</p>
   <output aria-live="polite" id="result"></output>
   <button id="run">Test connection</button>
   <a href="./">Play SkyBound</a>
@@ -31,8 +48,93 @@
   import {fastest,loadRegions} from './regions.js'
   const site='https://skybound-skyline-run.lakshan-aben-0534.chatgpt.site'
   const api=(location.hostname==='lakshanabenayake.github.io'?site:'')+'/api/chase'
-  const output=document.querySelector('output'),button=document.querySelector('button')
+  const output=document.querySelector('#result'),button=document.querySelector('#run')
+  const $=id=>document.getElementById(id)
+  let invitation=/^#probe=([A-HJ-NP-Z2-9]{7})$/.exec(location.hash)?.[1]
+  if(invitation)$('probe').textContent='Join private ping test'
+  $('copy').onclick=async()=>{
+    try{await navigator.clipboard.writeText($('url').value);$('copy').textContent='Copied ✓'}
+    catch{$('url').select()}
+  }
+  $('probe').onclick=async()=>{
+    const key=crypto.randomUUID().replaceAll('-','')
+    let code=invitation,link,stopped=false,ended=false,joined=false
+    const results=$('friendResult'),samples=[]
+    let path='Direct'
+    const pause=ms=>new Promise(done=>setTimeout(done,ms))
+    async function post(op,fields={}){
+      const response=await fetch(api,{method:'POST',redirect:'error',body:JSON.stringify({op,code,key,probe:true,trickle:true,direct:true,...fields}),signal:AbortSignal.timeout(4800)})
+      if(!response.ok)throw Error('Room closed')
+      return response.json()
+    }
+    function leave(){
+      if(!code||!joined)return
+      joined=false
+      void fetch(api,{method:'POST',redirect:'error',keepalive:true,body:JSON.stringify({op:'leave',key,code})}).catch(()=>{})
+    }
+    const cancel=()=>{stopped=true;link?.close();leave()}
+    $('cancel').onclick=cancel
+    addEventListener('pagehide',cancel)
+    $('probe').hidden=button.hidden=true
+    $('cancel').hidden=false
+    results.textContent='Opening a private test…'
+    try{
+      if(typeof RTCPeerConnection!=='function'){results.textContent='WebRTC unavailable. Use server play.';return}
+      let s=await post(invitation?'join':'create',{name:invitation?'Guest':'Host'})
+      code=s.code
+      joined=true
+      if(stopped)return
+      if(!invitation){
+        $('url').value=location.origin+location.pathname+'#probe='+code
+        $('share').hidden=false
+        $('copy').textContent='Copy test link'
+        results.textContent='Waiting for a friend · Link expires in 3 minutes'
+        const expiry=performance.now()+180000
+        let seq=0
+        while(!stopped&&s.phase==='waiting'){
+          await pause(900)
+          if(stopped)return
+          if(performance.now()>expiry)throw Error()
+          s=await post('sync',{seq:++seq})
+        }
+      }
+      if(stopped)return
+      $('share').hidden=true
+      if(!s.link)throw Error()
+      const until=performance.now()+30000
+      link=friendLink(s,key,api,state=>{if(state.path)path=state.path},()=>{ended=true},
+        ms=>{
+          samples.push(ms)
+          results.textContent='Testing your route · '+samples.length+' / 20'
+        },message=>{results.textContent=message})
+      while(!ended&&!stopped&&performance.now()<until&&samples.length<20)await pause(100)
+      if(stopped)return
+      if(samples.length<10){
+        results.textContent='No stable direct route. SkyBound can still use the room server. Run the device check below for server latency.'
+        return
+      }
+      samples.sort((a,b)=>a-b)
+      const median=(samples[Math.floor((samples.length-1)/2)]+samples[Math.floor(samples.length/2)])/2
+      const p95=samples[Math.ceil(samples.length*.95)-1]
+      results.textContent='P2P · '+path+' · '+samples.length+' samples\n'+median.toFixed(1)+' ms median · '+p95.toFixed(1)+' ms p95\n'+(median<100?'Median under 100 ms':'Median at or above 100 ms')
+      // Let the other player finish their final echo before cleanup.
+      await pause(900)
+    }catch{
+      results.textContent='Ping test unavailable. Check the invite or create a new link.'
+    }finally{
+      if(stopped)results.textContent='Test stopped.'
+      removeEventListener('pagehide',cancel)
+      link?.close()
+      leave()
+      $('cancel').hidden=$('share').hidden=true
+      $('probe').hidden=button.hidden=false
+      $('probe').textContent='Create private test link'
+      if(invitation)history.replaceState(null,'',location.pathname)
+      invitation=undefined
+    }
+  }
   button.onclick=async()=>{
+    $("probe").disabled=true
     button.disabled=true
     let endpoint=api
     const seat=()=>crypto.randomUUID().replaceAll('-','')
@@ -57,7 +159,7 @@
       let stopped=false,turn=0
       links.push(friendLink(first,host,endpoint,()=>{},()=>{stopped=true}))
       links.push(friendLink(joined,friend,endpoint,s=>{turn=s.tick},()=>{stopped=true},ms=>samples.push(ms)))
-      const until=performance.now()+17500
+      const until=performance.now()+25000
       while(!stopped&&performance.now()<until&&(samples.length<7||turn<60))
         await new Promise(done=>setTimeout(done,100))
       await links[0].fallback()
@@ -95,8 +197,8 @@
       const picked=await fastest(await loadRegions(api))
       endpoint=picked?.url||api
       const direct=typeof RTCPeerConnection==='function'
-      code=(await request('create',host,{name:'Test A',direct})).code
-      const joined=await request('join',friend,{name:'Test B',direct})
+      code=(await request('create',host,{name:'Test A',direct,trickle:true})).code
+      const joined=await request('join',friend,{name:'Test B',direct,trickle:true})
       if(joined.id!==2||joined.names.length!==2)throw Error('Second seat unavailable')
       output.textContent='Two seats connected. Checking round trips…'
       const directLabel=await checkPeer(joined)
@@ -137,6 +239,7 @@
         try{await request('leave',host);output.textContent+='\nTest room closed.'}
         catch{output.textContent+='\nTest room will expire automatically.'}
       }
+      $("probe").disabled=false
       button.disabled=false
     }
   }
