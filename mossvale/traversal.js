@@ -188,7 +188,7 @@ export function makeTraversal(nearby,height){
     let nx=0,nz=0,depth
     if(s.tree||s.shape==='turret'){
      const d=hypot(x,z)||.001
-     depth=(s.tree?.54:s.w*.78+.31)-d
+     depth=(s.radius?s.radius+.28:s.tree?.54:s.w*.78+.31)-d
      if(depth<=0)continue
      nx=x/d;nz=z/d
     }else{

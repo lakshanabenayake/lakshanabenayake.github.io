@@ -1,3 +1,4 @@
+import {plantGiants,localGrove} from './giants.js'
 import {reserved as landmark} from './sites.js'
 import {surface} from './surfaces.js'
 import * as T from './assets/three.module.min.js'
@@ -30,7 +31,7 @@ const wall=cube.clone(),moss=cube.clone(),stone=pole.clone(),copper=spire.clone(
 wall.userData={paint:4};stone.userData={paint:4};moss.userData={paint:2};copper.userData={paint:1}
 function onRoad(x,z){const [u,v,w]=trails(x,z);return w>0&&Math.min(abs(u),abs(v))<1.87}
 function builder(art){
- const trees=[],wicks=[],foliage=[],batches=new Map(),obj=new T.Object3D()
+ const giants=[],trees=[],wicks=[],foliage=[],batches=new Map(),obj=new T.Object3D()
  function put(g,c,x,y,z,w,h,d,roll=0,tilt=0,yaw=0){
  if((g===pole||g===cube)&&[plank,timber,0xc38453,0xb77842,0xb87741,0xc68b55,0x754737,0x704b32,0x69402f].includes(c))
    g=surface(g,h>Math.max(w,d)?9:5)
@@ -309,6 +310,7 @@ function builder(art){
  }
  function grove(i,j){
  const X=i*24,Z=j*24
+ giants.push(...plantGiants(i,j,put,foliage))
  // Shattered waystones and old garden pillars near woodland edges.
  const rx=X+9,rz=Z+11,t=district(rx,rz)
  if(!reserved(rx,rz)&&hypot(rx,rz)>60&&seed(i,j,297)>.805&&!onRoad(rx,rz)&&abs(channel(rx,rz))>11&&(!t||hypot(t.x-rx,t.z-rz)>26)){
@@ -327,7 +329,9 @@ function builder(art){
  if(reserved(x,z)||hypot(x,z)<34||onRoad(x,z)||d<5||a&&hypot(x-a.x,z-a.z)<18||keeps.some(([u,v])=>hypot(x-u,z-v)<11)||peaks.some(([u,v])=>hypot(x-u,z-v)<6))continue
  const y=elevation(x,z),s=seed(i,j,k*9+2)
  if(y>24)continue
- if(k<(woodland(x,z)?10:1)&&d>8){
+ const copse=localGrove(x,z)
+ if(copse&&copse.trees.some(t=>hypot(x-t.x,z-t.z)<t.r+1))continue
+ if(k<(woodland(x,z)?10:1)&&d>8&&(!copse||abs(trails(x,z)[0])>10)){
  tree(x,y,z,.68+.56*s,k)
  if(k%3===0){
   const side=k%2?-1:1,u=x+side*.81,v=z+.56
@@ -380,7 +384,7 @@ function builder(art){
  lamp(x+6*s,2.41,z-1.5)
  }
  }
- return {grove,water,village,foliage,batches,wicks,trees}
+ return {grove,water,village,foliage,batches,wicks,trees,giants}
 }
 export function surroundings(scene,material,refresh,finish=(mat,g)=>mat,art){
  const live=new Map()
@@ -465,6 +469,7 @@ export function surroundings(scene,material,refresh,finish=(mat,g)=>mat,art){
   }
   const canopy=scene.userData.canopy
   const paths=canopy?result.trees.map(tree=>canopy.tree(...tree)):[]
+  if(canopy)for(const tree of result.giants)paths.push(canopy.giant(tree))
   if(t&&canopy)paths.push(canopy.village(t))
   live.set(key,{list,paths,plants:result.foliage,wicks:result.wicks})
  }

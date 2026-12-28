@@ -54,7 +54,8 @@ export function plant(scene,renderer,gpu,print,clumps,habitat){
  vec2 edge=(center.xy/min(-.01,center.z)-hero.xy/hero.z)*hero.z;
  float r=length(edge);
  float reach=max(1.15,abs(plant.x)*.46);
- coverage=1.-smoothstep(53.,76.,distance(center.xyz,hero));
+ vec3 delta=(center.xyz-hero)*mat3(viewMatrix);
+ coverage=1.-smoothstep(53.,76.,length(delta.xz));
  if(origin.y>3.25)coverage*=1.-smoothstep(1.63,4.21,center.z-hero.z)*(1.-smoothstep(4.3,8.44,r));
  coverage*=1.-smoothstep(.44,1.63,center.z-hero.z)*(1.-smoothstep(.62*reach,1.36*reach,r));
  if((type<.5||type>7.5||type==3.)&&clearance>0.){
@@ -103,7 +104,8 @@ export function paintCPU(collection,m,w,h,f,pix,d,night,hero){
  const cx=w*.5+u*f,cy=h*.5-v*f,ww=Math.abs(width)*f/D,hh=height*f/D
  if(cx+ww*.5<0||cx-ww*.5>w||cy+hh*.5<0||cy-hh*.5>h||ww<3)continue
  const smooth=T.MathUtils.smoothstep,dz=-D-hero.z
- let fade=1-smooth(Math.hypot(u*D-hero.x,v*D-hero.y,dz),53,76)
+ const dx=u*D-hero.x,dy=v*D-hero.y
+ let fade=1-smooth(Math.hypot(m[0]*dx+m[1]*dy+m[2]*dz,m[8]*dx+m[9]*dy+m[10]*dz),53,76)
  if(dz>.44){
  const r=Math.hypot(u*hero.z+hero.x,v*hero.z+hero.y),reach=Math.max(1.15,Math.abs(width)*.46)
  if(y>3.25)fade*=1-smooth(dz,1.63,4.21)*(1-smooth(r,4.3,8.44))

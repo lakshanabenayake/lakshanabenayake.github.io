@@ -1,6 +1,7 @@
+import {forestStops,localGrove,barkMap} from './giants.js'
 import {makeSight} from './aim.js'
 import {drawLine} from './windline.js'
-import {makeCanopy,climbStep} from './canopy.js'
+import {makeCanopy,climbStep} from './canopy.js?v=20'
 import {lotus,steer,unfurl,catchWind} from './lotus.js'
 import {createSky,islands,landingSite} from './sky.js'
 import {createFrontiers} from './frontiers.js'
@@ -15,11 +16,11 @@ import {surface,tintMaterial} from './surfaces.js'
 import {neighbors} from './neighbors.js'
 import {groundStep,crates,covers} from './footing.js'
 import {regions,district,nearby,outerHit,nearDoor,river,waterLevel} from './country.js'
-import {surroundings} from './settlements.js'
+import {surroundings} from './settlements.js?v=20'
 import {keeps,peaks,elevation,biome,streamingLand} from './range.js'
 import {makeRoom,doors} from './houses.js'
 import {makeTraveler} from './traveler.js'
-import {loadPaint,plant} from './paint.js'
+import {loadPaint,plant} from './paint.js?v=20'
 import * as T from './assets/three.module.min.js'
 import {decodeWorkshop} from './sculpts.js'
 import {guideposts,walkDeck} from './sites.js'
@@ -94,10 +95,15 @@ const pigments=new Map()
 function finish(mat,g){
  const id=g.userData.paint,sculpt=g.userData.sculpt
  if(!id&&!sculpt)return mat
- const key=(id||0)+(sculpt?100:0)
+ const key=g.userData.giant?200+g.userData.kind:(id||0)+(sculpt?100:0)
  if(!pigments.has(key)){
  const m=mat.clone()
  if(sculpt)m.vertexColors=true
+ if(g.userData.giant&&gpu){
+  m.defines={...m.defines,GIANT:1}
+  if(g.userData.kind!==2)m.map=barkMap(g.userData.kind)
+  else m.defines.PARASOL=1
+ }
  if(id&&id<=4)m.defines={...m.defines,SWATCH:id}
  m.onBeforeCompile=shader=>mat.onBeforeCompile(shader)
  if(id>=5)tintMaterial(m,id,paints)
@@ -137,7 +143,7 @@ let deck=null,liftOffset=0
 function hits(x,z,pad=0,feet=-Infinity){
  if(deck)return walkDeck(deck,x,z)===null
  if(room)return room.hits(x,z,pad)
- if(outerHit(x,z,pad))return true
+ if(outerHit(x,z,pad)||canopy.blocked(x,z,pad,feet))return true
  if(abs(x)>66||abs(z)>66)return false
  if(hypot(abs(x)-27.21,z-13.55)<3.47+pad)return true
  if(abs(x)<27.4+pad&&z>11.62-pad&&z<15.48+pad&&!bridges.some(b=>abs(x-b)<1.24-pad))return true
@@ -1146,10 +1152,20 @@ function locate(dt){
  camDistance=max(7.04,zoom*(31+7*portrait+story*16))
  let open=T.MathUtils.smoothstep(zoom,.33,1.02)
  const lead=zoom*(4.69+story*.42-4.35*airMix)*open
- camera.fov=35+open*9-story*13+airMix*5
+ // Swing the lens up around eye height instead of pushing the camera underground.
+ const skyward=T.MathUtils.smoothstep(-pitch,-.065,.22)
+ camDistance=T.MathUtils.lerp(camDistance,9.1,skyward)
+ camera.fov=35+open*9-story*13+airMix*5+skyward*38
  camera.updateProjectionMatrix()
  let target=focus.clone().add(new V(-sin(yaw)*lead,1.65+(.068+min(motion.height,1.25)*.48)*(1-open)+open*(2.14+1.19*story)-4.49*airMix,-cos(yaw)*lead))
  camera.position.set(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)).multiplyScalar(camDistance).add(target)
+ if(skyward&&!deck){
+  const y=focus.y+1.45
+  const boom=camDistance*cos(pitch)
+  const eyeY=y+camDistance*Math.max(-.054,sin(pitch))+T.MathUtils.smoothstep(-pitch,.52,1.38)*1.85
+  camera.position.lerp(new V(focus.x+sin(yaw)*boom,eyeY,focus.z+cos(yaw)*boom),skyward)
+  target.lerp(new V(focus.x,eyeY-camDistance*sin(pitch),focus.z),skyward)
+ }
  if(deck?.k===6){
   // Keep both combatants visible while the player circles a guardian.
   const center=new V(deck.x,deck.level+1.46,deck.z)
@@ -1561,7 +1577,7 @@ function promptNearby(){
  const label=route.length||cruise?'':quest&&index<0?'Quest · '+friend.name:sights.prompt(pos)?sights.prompt(pos):outerDoor?'Enter '+outerDoor.name:doors.includes(index)?'Enter '+places[index][0]:visit.has(index)?'Admire the view':places[near]?.[1]||(friend?residents.label(friend):'')
  action.hidden=!label
  if($('#action span').textContent!==label)$('#action span').textContent=label
- const name=sights.site?.name??(abs(x)<30&&abs(z-13.55)<2.1?'Millstream':index>=0?places[index][0]:ds[closest]<5.5?places[closest][0]:hypot(x,z)>28?biome(x,z):z>15?'Honeymeadow':z< -9?'Oldwood Trail':x< -6?'Starwatch Lane':'Liberty Spring')
+ const name=sights.site?.name??localGrove(x,z)?.name??(abs(x)<30&&abs(z-13.55)<2.1?'Millstream':index>=0?places[index][0]:ds[closest]<5.5?places[closest][0]:hypot(x,z)>28?biome(x,z):z>15?'Honeymeadow':z< -9?'Oldwood Trail':x< -6?'Starwatch Lane':'Liberty Spring')
  if($('#area').textContent!==name)$('#area').textContent=name
 }
 function interact(){
@@ -1638,13 +1654,15 @@ function showMap(){
 }
 let suggestions=[]
 function drawMap(wide){
+ const forests=wide==='forests'
+ $('#forests').setAttribute('aria-pressed',forests)
  const wondersTab=wide==='wonders'
  $('#wonders').setAttribute('aria-pressed',wondersTab)
- $('#places').classList.toggle('wonders',wondersTab)
+ $('#places').classList.toggle('wonders',wondersTab||forests)
  $('#wild').setAttribute('aria-pressed',wide==='wild')
  $('#places').classList.add('trips')
  $('#atlas p').textContent='Select a name or pin to teleport instantly.'+(!aviation.ride&&!deck?' Use Walk for a guided ground route.':'')
- if(wide==='wild'||wondersTab)return drawNearby(wondersTab)
+ if(wide==='wild'||wondersTab||forests)return drawNearby(wondersTab,forests)
  const where=room?entryPoint:pos
  const xy=(x,z)=>[280+x*(wide?1.8:9),216+z*(wide?1.72:9)]
  const list=places.map((p,i)=>[p,i]).filter(([p,i])=>wide?i===0||i>=10:i<10)
@@ -1665,10 +1683,11 @@ function drawMap(wide){
  $('#places').innerHTML=list.map(([[name],i],j)=>'<div><button aria-label="Teleport to '+name+'" data-loc="'+i+'"><span>'+(j+1)+'</span>'+name+'</button>'+walkButton('loc',i,name)+'</div>').join('')
  $('#distance').textContent=(beyond?'Beyond this map · ':'')+Math.round(hypot(where.x+.91,where.z-4.48))+' m from home'
 }
-function drawNearby(wondersTab){
+function drawNearby(wondersTab,forests){
  const where=room?entryPoint:pos
  $('#local').setAttribute('aria-pressed',false);$('#far').setAttribute('aria-pressed',false)
- suggestions=wondersTab?[...realms.filter((s,i)=>i<3||adventure.data.found.includes(i)),...guideposts(where.x,where.z),islands(where.x,where.z)[0]]:nearby(where.x,where.z,288).slice(0,8)
+ if(forests)$('#atlas p').textContent='Choose a grove. Drag up to see the crowns. Press R near a trunk to climb in stages.'
+ suggestions=forests?forestStops(where.x,where.z):wondersTab?[...realms.filter((s,i)=>i<3||adventure.data.found.includes(i)),...guideposts(where.x,where.z),islands(where.x,where.z)[0]]:nearby(where.x,where.z,288).slice(0,8)
  const k=193/max(160,...suggestions.map(t=>max(abs(where.x-t.x),abs(where.z-t.z))))
  const xy=(x,z)=>[280+(x-where.x)*k,225+(z-where.z)*k]
  let water=''
@@ -1678,11 +1697,12 @@ function drawNearby(wondersTab){
  }
  chart.innerHTML='<rect width="560" height="450" rx="23" fill="#dfeabf"/>'+water+suggestions.map((t,i)=>{
  const [x,y]=xy(t.x,t.z)
- return '<g data-travel="'+i+'" transform="translate('+x+' '+y+')" style="cursor:pointer"><title>'+t.name+'</title><circle r="22" fill="'+(wondersTab?['#346d55','#a55578','#885438','#346590','#895d40','#357c91','','#377a4c','#933a54'][t.k]:t.castle?'#725075':'#275947')+'"/><text text-anchor="middle" y="7" font-size="22" fill="#fffae6">'+(i+1)+'</text></g>'
+ return '<g data-travel="'+i+'" transform="translate('+x+' '+y+')" style="cursor:pointer"><title>'+t.name+'</title><circle r="22" fill="'+(forests?['#a25134','#557b72','#5c9634','#29614b'][t.kind]:wondersTab?['#346d55','#a55578','#885438','#346590','#895d40','#357c91','','#377a4c','#933a54'][t.k]:t.castle?'#725075':'#275947')+'"/><text text-anchor="middle" y="7" font-size="22" fill="#fffae6">'+(i+1)+'</text></g>'
  }).join('')+'<circle cx="280" cy="225" r="8" pointer-events="none" fill="#d95937" stroke="#fff8de" stroke-width="3"/>'
- $('#places').innerHTML=suggestions.map((t,i)=>'<div><button aria-label="Teleport to '+t.name+'" data-travel="'+i+'"><span>'+ (i+1)+'</span>'+(wondersTab?'<b>'+t.name+'<small>'+['Treehouses & bridges','Golems & mushrooms','Train & mossy cars','Sky whale ride','Airship ride','Floating garden','','Sky garden & parkour','Dungeon'][t.k]+'</small></b>':'<b>'+t.name+'<small>'+regions[t.zone]+'</small></b>')+'</button>'+(t.k>=5?'':walkButton('travel',i,t.name))+'</div>').join('')
+ $('#places').innerHTML=suggestions.map((t,i)=>'<div><button aria-label="Teleport to '+t.name+'" data-travel="'+i+'"><span>'+ (i+1)+'</span>'+(forests?'<b>'+t.name+'<small>'+t.note+'</small></b>':wondersTab?'<b>'+t.name+'<small>'+['Treehouses & bridges','Golems & mushrooms','Train & mossy cars','Sky whale ride','Airship ride','Floating garden','','Sky garden & parkour','Dungeon'][t.k]+'</small></b>':'<b>'+t.name+'<small>'+regions[t.zone]+'</small></b>')+'</button>'+(t.k>=5?'':walkButton('travel',i,t.name))+'</div>').join('')
  $('#distance').textContent=Math.round(hypot(where.x+.91,where.z-4.48))+' m from home'
 }
+$('#forests').onclick=()=>drawMap('forests')
 $('#wonders').onclick=()=>drawMap('wonders')
 $('#wild').onclick=()=>drawMap('wild')
 atlas.addEventListener('click',e=>{
@@ -1951,6 +1971,12 @@ function travelTo(x,z,title,walk=false,index=-1,t=null){
  firstWalk()
  pos.set(x,t?.k===5?walkDeck(t,x,z):elevation(x,z),z)
  desiredYaw=yaw=0;desiredPitch=pitch=book?.456:.222;desiredZoom=zoom=book?1.018:.835;angle=PI
+ if(t?.forest){
+  book=false;bookMix=0;storyboard.setAttribute('aria-pressed','false')
+  storyboard.title='Switch to storybook camera (C)'
+  desiredPitch=pitch=t.kind===2?-.326:-.234;desiredZoom=zoom=.33
+  desiredYaw=yaw=Math.atan2(t.x-t.x0,14)
+ }
  if(t?.approach){
   book=false;bookMix=0;storyboard.setAttribute('aria-pressed','false')
   storyboard.title='Switch to storybook camera (C)'
@@ -2140,7 +2166,7 @@ canvas.onpointermove=e=>{
  if(pointers.size>=2){let d=spacing();desiredZoom=clamp(desiredZoom*span/d,.228,1.68);span=d}
  else if(moved||hypot(p.x-p.startX,p.y-p.startY)>5){
  if(cruise)route=[]
- moved=true;desiredYaw-=dx*.005;desiredPitch=clamp(desiredPitch+dy*.0035,.065,1.04)
+ moved=true;desiredYaw-=dx*.005;desiredPitch=clamp(desiredPitch+dy*.0035,(deck||aviation.ride) ? .065 : -1.44,1.04)
  }
 }
 canvas.onpointerup=e=>{if(!moved&&pointers.has(e.pointerId))walkTo(e);pointers.delete(e.pointerId)}
@@ -2230,6 +2256,7 @@ function move(dt){
  angle=Math.atan2(dx,dz)
  const feet=pos.y+m.height
  function clear(x,z){
+  if(!deck&&!room&&canopy.blocked(x,z,0,feet))return false
   if(zone===5&&(m.perch||m.height)&&hypot(x-deck.x+5,z-deck.z+1)<1.4)return true
   if(!deck&&!room&&(m.perch||m.height>.01||m.climbing?.route)){
    if(canopy.at(x,z,feet,m.perch?.46:.15))return true
@@ -2470,7 +2497,7 @@ if(gpu){
   float edge=max(max(dist(st+vec2(px.x,0.)),dist(st-vec2(px.x,0.))),max(dist(st+vec2(0.,px.y)),dist(st-vec2(0.,px.y))))-d;
   vec3 col=texture2D(base,st).rgb;
   // Keep all five silhouettes in focus. Reject nearer taps along the outline.
-  float portrait=outside*(1.-smoothstep(9.5,16.,mood.y));
+  float portrait=outside*(1.-smoothstep(9.5,16.,mood.y))*smoothstep(-.16,.06,axes[2].y);
   float blur=portrait*smoothstep(2.1,12.,d-mood.y);
   if(blur>.01){
    vec3 accum=col;float weight=1.;
@@ -2565,6 +2592,8 @@ function loop(now){
  stream(pos.x,pos.z);countryside(pos.x,pos.z,time);friend=residents.update(pos,time,dt);sights.update(pos,time,night,aviation.ride);aviation.update(pos,time,night)
  }
  if(gpu&&!room){
+ const stand=localGrove(pos.x,pos.z)
+ groveCenter.set(stand?.x0??1e6,stand?.z0??1e6)
  const x=Math.round(pos.x/16)*16,z=Math.round(pos.z/16)*16,key=x+','+z
  if(shadowRegion!==key){
  shadowRegion=key
@@ -2581,7 +2610,7 @@ function loop(now){
 }
 requestAnimationFrame(loop)
 // Cut a small opening in foreground scenery when it would hide the traveler.
-const heroView=new V()
+const heroView=new V(),groveCenter=new T.Vector2(1e6,1e6)
 if(gpu){
  solid.onBeforeCompile=shader=>{
  shader.uniforms.heroView={value:heroView}
@@ -2591,10 +2620,12 @@ if(gpu){
  canopyFade=1.;
  #if defined(USE_INSTANCING) && !defined(KEEP_SURFACE)
  vec3 center = (modelViewMatrix * instanceMatrix[3]).xyz;
+ #ifndef GIANT
  if(instanceMatrix[3].y > 3.25 && center.z < 0.) {
    vec2 edge = (center.xy / center.z - heroView.xy / heroView.z) * heroView.z;
    canopyFade=1.-smoothstep(1.62,4.12,center.z-heroView.z)*(1.-smoothstep(7.,31.,dot(edge,edge)));
  }
+ #endif
  #endif
  `)
  shader.fragmentShader='varying float canopyFade; uniform sampler2D washTexture,palette; uniform vec3 heroView;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
@@ -2603,12 +2634,24 @@ if(gpu){
  vec2 delta = (eyePoint.xy/eyePoint.z - heroView.xy/heroView.z)*heroView.z;
  #ifndef KEEP_SURFACE
  float veil=1.-smoothstep(.47,1.64,eyePoint.z-heroView.z)*(1.-smoothstep(2.36,9.9,dot(delta,delta)));
+ #ifdef GIANT
+ float cover=(1.-smoothstep(51.,73.,length(((eyePoint-heroView)*mat3(viewMatrix)).xz)))*veil;
+ #else
  float cover=veil*canopyFade*(1.-smoothstep(51.,73.,distance(eyePoint,heroView)));
+ #endif
  if(cover<.999 && cover<=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
  #endif
  vec3 wp=eyePoint*mat3(viewMatrix)+cameraPosition;
  vec2 paperUV=wp.xy+wp.z*vec2(.47,-.73);
  float brush=(texture2D(washTexture,paperUV*.19).r-.5)*.32+(texture2D(washTexture,paperUV*.61).r-.5)*.19;
+ #ifdef GIANT
+ float pool=texture2D(washTexture,wp.xz*.05+wp.y*vec2(.041,-.018)).r;
+ #ifdef PARASOL
+ diffuseColor.rgb*=mix(vec3(.82,.94,.91),vec3(1.13,1.08,.97),smoothstep(.32,.65,pool));
+ #else
+ diffuseColor.rgb*=mix(vec3(.48,.68,.8),vec3(1.28,1.16,.95),smoothstep(.42,.55,pool+brush*.7));
+ #endif
+ #endif
  diffuseColor.rgb*=1.+brush*vec3(1.15,.84,.64);
  #ifdef SWATCH
  #if SWATCH == 1
@@ -2661,9 +2704,11 @@ if(gpu){
 terrainMaterial.defines={...terrainMaterial.defines,KEEP_SURFACE:1}
 if(gpu)terrainMaterial.onBeforeCompile=shader=>{
  solid.onBeforeCompile(shader)
+ shader.uniforms.groveCenter={value:groveCenter}
+ shader.uniforms.traveler={value:pos}
  shader.uniforms.springPaint={value:field};shader.uniforms.cliffSheet={value:paints.gouache}
  shader.vertexShader='attribute vec3 routes; varying vec3 track;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n track=routes;')
- shader.fragmentShader='varying vec3 track; uniform sampler2D springPaint,cliffSheet;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+ shader.fragmentShader='varying vec3 track; uniform vec3 traveler; uniform vec2 groveCenter; uniform sampler2D springPaint,cliffSheet;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
  vec3 meadow=texture2D(springPaint,wp.xz/16.).rgb;
  float patchwork=texture2D(washTexture,wp.xz/21.).r;
@@ -2676,6 +2721,16 @@ if(gpu)terrainMaterial.onBeforeCompile=shader=>{
  vec3 sand=texture2D(palette,vec2(.01,.49)+vec2(1.,-1.)*fract(wp.xz/7.14)*.48).rgb;
  float roadAlpha=(1.-smoothstep(.86,1.53,verge))*track.z;
  diffuseColor.rgb=mix(diffuseColor.rgb,sand,roadAlpha*.94);
+ vec2 groveDelta=(wp.xz-groveCenter)/vec2(27.,34.);
+ float woodland=(1.-smoothstep(.64,1.,length(groveDelta)))*(1.-smoothstep(25.,35.,length(traveler.xz-groveCenter)));
+ if(woodland>.0){
+  float spots=texture2D(washTexture,wp.xz*.066).r+brush*1.27;
+  float shade=1.-smoothstep(.4,.53,spots);
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.32,.57,.63)+vec3(.008,.033,.025),woodland*shade);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.135,.4,.057),.32*woodland*(1.-roadAlpha));
+  float foot=length((wp.xz-traveler.xz)/vec2(.82,.52));
+  diffuseColor.rgb*=1.-.48*(1.-smoothstep(.02,1.,foot))*(1.-smoothstep(.1,1.,abs(wp.y-traveler.y)));
+ }
  `)
 
 }
