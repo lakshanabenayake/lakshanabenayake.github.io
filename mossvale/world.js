@@ -22,7 +22,7 @@ import {surroundings} from './settlements.js?v=21'
 import {keeps,peaks,elevation,biome,streamingLand} from './range.js'
 import {makeRoom,doors} from './houses.js'
 import {makeTraveler} from './traveler.js'
-import {loadPaint,plant} from './paint.js?v=20'
+import {loadPaint,plant} from './paint.js?v=21.1'
 import * as T from './assets/three.module.min.js'
 import {decodeWorkshop} from './sculpts.js'
 import {guideposts,walkDeck} from './sites.js'
@@ -35,7 +35,7 @@ const PI=Math.PI, tau=2*PI, {cos,sin,hypot,abs,min,max}=Math, V=T.Vector3
 let seed=760
 const r=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),pick=a=>a[Math.floor(r()*a.length)],rnd=(n=1)=>n*(r()-.5),clamp=(v,a,b)=>max(a,min(b,v))
 const gpu=canvas.getContext("webgl2",{antialias:true,alpha:false})
-const renderer=gpu?new T.WebGLRenderer({canvas,context:gpu,antialias:true}):new (await import("./software.js")).SoftwareRenderer(canvas)
+const renderer=gpu?new T.WebGLRenderer({canvas,context:gpu,antialias:true}):new (await import("./software.js?v=21.1")).SoftwareRenderer(canvas)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
@@ -1188,7 +1188,7 @@ function locate(dt){
  }
  camera.position.y+=lift
  camera.lookAt(target)
- camera.updateMatrixWorld();heroView.copy(pos);heroView.y+=1.42+motion.height;heroView.applyMatrix4(camera.matrixWorldInverse);renderer.hero=heroView;renderer.distance=camDistance;updateLeaves(heroView,night,motion.clearance||0)
+ camera.updateMatrixWorld();heroView.copy(pos);heroView.y+=1.42+motion.height;heroView.applyMatrix4(camera.matrixWorldInverse);renderer.hero=heroView;renderer.distance=camDistance;updateLeaves(heroView,night)
 }
 $("#loading").hidden=true
 
@@ -2708,29 +2708,15 @@ if(gpu){
  solid.onBeforeCompile=shader=>{
  shader.uniforms.heroView={value:heroView}
  shader.uniforms.washTexture={value:pigment};shader.uniforms.palette={value:swatches}
- shader.vertexShader='varying float canopyFade; uniform vec3 heroView;\n'+shader.vertexShader.replace('#include <project_vertex>',`
- #include <project_vertex>
- canopyFade=1.;
- #if defined(USE_INSTANCING) && !defined(KEEP_SURFACE)
- vec3 center = (modelViewMatrix * instanceMatrix[3]).xyz;
- #ifndef GIANT
- if(instanceMatrix[3].y > 3.25 && center.z < 0.) {
-   vec2 edge = (center.xy / center.z - heroView.xy / heroView.z) * heroView.z;
-   canopyFade=1.-smoothstep(1.62,4.12,center.z-heroView.z)*(1.-smoothstep(7.,31.,dot(edge,edge)));
- }
- #endif
- #endif
- `)
- shader.fragmentShader='varying float canopyFade; uniform sampler2D washTexture,palette; uniform vec3 heroView;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+ // Keep distant scenery fading, but let foreground geometry occlude the player.
+ shader.fragmentShader='uniform sampler2D washTexture,palette; uniform vec3 heroView;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
  #include <clipping_planes_fragment>
  vec3 eyePoint = -vViewPosition;
- vec2 delta = (eyePoint.xy/eyePoint.z - heroView.xy/heroView.z)*heroView.z;
  #ifndef KEEP_SURFACE
- float veil=1.-smoothstep(.47,1.64,eyePoint.z-heroView.z)*(1.-smoothstep(2.36,9.9,dot(delta,delta)));
  #ifdef GIANT
- float cover=(1.-smoothstep(51.,73.,length(((eyePoint-heroView)*mat3(viewMatrix)).xz)))*veil;
+ float cover=(1.-smoothstep(51.,73.,length(((eyePoint-heroView)*mat3(viewMatrix)).xz)));
  #else
- float cover=veil*canopyFade*(1.-smoothstep(51.,73.,distance(eyePoint,heroView)));
+ float cover=(1.-smoothstep(51.,73.,distance(eyePoint,heroView)));
  #endif
  if(cover<.999 && cover<=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
  #endif

@@ -1,5 +1,5 @@
 import {paintedPixel} from './surfaces.js'
-import {paintCPU} from './paint.js'
+import {paintCPU} from './paint.js?v=21.1'
 // CPU fallback for devices that cannot create WebGL contexts.
 // Draw the same geometry with a depth buffer. Cache static scenery between camera changes.
 import * as T from './assets/three.module.min.js'
@@ -34,14 +34,8 @@ const small=new T.IcosahedronGeometry(1,0),tube=new T.CylinderGeometry(1,1,1,5)
 const scratch=new Float32Array(262144)
 function draw(o,buffer,depth,w,h,m,f,night,shadow=false,opacity=1){
  const {x,y,z,rad,pos,idx,unlit}=o
- let cover=1
  if(!shadow){
  const d=-(m[2]*x+m[6]*y+m[10]*z+m[14])
- if(!o.path&&buffer.hole&&y>3.25&&d>0&&1/d>buffer.hole.near){
- let dx=(m[0]*x+m[4]*y+m[8]*z+m[12])*f/d+w*.5-buffer.hole.x,dy=h*.5-(m[1]*x+m[5]*y+m[9]*z+m[13])*f/d-buffer.hole.y
- cover=T.MathUtils.smoothstep((dx*dx+dy*dy)/buffer.hole.canopy,.36,1.78)
- if(cover<.001)return
- }
  if(d-rad>218||d+rad<=.25||Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])*f>w*.5*d+rad*(w*.5+f)||Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])*f>h*.5*d+rad*(h*.5+f))return
  }
  for(let i=0;i<pos.length;i+=4){
@@ -60,7 +54,7 @@ function draw(o,buffer,depth,w,h,m,f,night,shadow=false,opacity=1){
  let count=idx?idx.length:pos.length/4
  if(o.tints&&1/scratch[2]>buffer.distance+75)count=600
  let cr=o.color>>16,cg=(o.color>>8)&255,cb=o.color&255
- const hole=buffer?.hole
+ const surfaceStyle=buffer?.surfaceStyle
  for(let j=0;j<count;j+=3){
  let a=(idx?idx[j]:j)*4,b=idx?idx[j+1]*4:a+4,c=idx?idx[j+2]*4:a+8
  let ax=scratch[a],ay=scratch[a+1],az=scratch[a+2],bx=scratch[b],by=scratch[b+1],bz=scratch[b+2],cx=scratch[c],cy=scratch[c+1],cz=scratch[c+2]
@@ -86,24 +80,20 @@ function draw(o,buffer,depth,w,h,m,f,night,shadow=false,opacity=1){
  if(p<-.0001||q<-.0001||p+q>area+.0001)continue
  let iz=az+(p*(bz-az)+q*(cz-az))/area
  if(iz<=depth[t])continue
- let amount=cover*opacity
- if(!o.path&&hole&&iz>hole.inv){
- const rr=((x-hole.x)**2+(y-hole.y)**2)/hole.r2
- if(rr<1.95)amount*=T.MathUtils.smoothstep(rr,.42,1.95)
- }
+ const amount=opacity
  if(amount<.005)continue
  const bg=shadow||amount>=.999?0:buffer[t]
  depth[t]=iz
  if(shadow)continue
- if(!unlit && !(o.relic&&(cr===105&&cg===255||cr===255&&(cg===218||cg===239||cg===221))) && (area>17||o.paint) && (!hole||hole.wash||o.paint)){
+ if(!unlit && !(o.relic&&(cr===105&&cg===255||cr===255&&(cg===218||cg===239||cg===221))) && (area>17||o.paint) && (!surfaceStyle||surfaceStyle.wash||o.paint)){
  const P=p/area,Q=q/area
  const l=pos[a+3]+P*(pos[b+3]-pos[a+3])+Q*(pos[c+3]-pos[a+3])
  let v=o.warm?.83+.16*l+.063*min(1,max(0,(l-.113)*9)):.681+.227*l+.219*min(1,max(0,(l-.209)*12))
- if((hole||o.tints)&&rad>.4){
+ if((surfaceStyle||o.tints)&&rad>.4){
  const axz=pos[a+2]+P*(pos[b+2]-pos[a+2])+Q*(pos[c+2]-pos[a+2])
  const U=pos[a]+P*(pos[b]-pos[a])+Q*(pos[c]-pos[a])+.47*axz
  const V=pos[a+1]+P*(pos[b+1]-pos[a+1])+Q*(pos[c+1]-pos[a+1])-.73*axz
- const grain=(hole?.wash??buffer.grain)[((V*97.28)&511)*512+((U*97.28)&511)]-128
+ const grain=(surfaceStyle?.wash??buffer.grain)[((V*97.28)&511)*512+((U*97.28)&511)]-128
  v*=1+grain*(o.relic?.00174:rad>30?.00037:.00071)
  }
  if(o.shades){
@@ -272,7 +262,8 @@ export class SoftwareRenderer {
  }
  draw(this.terrain.get(tile),pix,d,w,h,m,f,night)
  }
- const hero=this.hero,scale=-f/hero.z;pix.hole=room?null:{wash:this.still>=3?this.pigment:null,x:w*.5+scale*hero.x,y:h*.5-scale*hero.y,near:-1/(hero.z+3.5),canopy:scale*scale*17,inv:-1/(hero.z+.77),r2:scale*scale*5.12}
+ const hero=this.hero
+ pix.surfaceStyle=room?null:{wash:this.still>=3?this.pigment:null}
  for(let obj of this.fixed){
  const active=!room&&this.still<3
  if(active&&obj.rad<1.8&&((obj.x-origin.x)**2+(obj.z-origin.z)**2)>10000)continue
@@ -299,7 +290,7 @@ export class SoftwareRenderer {
  }
  }
  if(!room&&this.leaves)paintCPU(this.leaves,m,w,h,f,pix,d,night,hero)
- pix.hole=null
+ pix.surfaceStyle=null
  if(this.still>=3){
  let seed=874
  // Precompute the shaft pattern along a diagonal in camera space.
@@ -372,9 +363,9 @@ export class SoftwareRenderer {
   if(cache){part.matrix=o.matrixWorld.clone();cache.set(o,part)}
  }
  part.relic=relic
- if(relic&&!room)this.pixels.hole={wash:this.pigment,x:w*.5-f*this.hero.x/this.hero.z,y:h*.5+f*this.hero.y/this.hero.z,near:Infinity,inv:-1/(this.hero.z+1.65),r2:(f/this.hero.z)**2*6.52}
+ if(relic&&!room)this.pixels.surfaceStyle={wash:this.pigment}
  draw(part,this.pixels,this.depth,w,h,m,f,night,false,o.material.opacity)
- this.pixels.hole=null
+ this.pixels.surfaceStyle=null
  })
  this.ctx.putImageData(this.frame,0,0)
  }

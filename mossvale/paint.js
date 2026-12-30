@@ -19,7 +19,7 @@ export function plant(scene,renderer,gpu,print,clumps,habitat){
  previews.push({size,data:ctx.getImageData(0,0,size*2,size*4).data})
  }
  renderer.leaves={previews,clumps}
- const tick=(_hero,_night,clear)=>{renderer.leaves.clear=clear}
+ const tick=()=>{}
  tick.extend=extra=>{renderer.leaves.clumps=clumps.concat(extra)}
  return tick
  }
@@ -39,28 +39,19 @@ export function plant(scene,renderer,gpu,print,clumps,habitat){
   origin.needsUpdate=true;plant.needsUpdate=true
  }
  extend([])
- const u={clearance:{value:0},clock:{value:0},paper:{value:print},herbs:{value:habitat},night:{value:0},hero:{value:new T.Vector3()},haze:{value:new T.Color()}}
+ const u={clock:{value:0},paper:{value:print},herbs:{value:habitat},night:{value:0},hero:{value:new T.Vector3()},haze:{value:new T.Color()}}
  const material=new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
  vertexShader:`attribute vec3 origin;
  attribute vec4 plant;
  uniform vec3 hero;
- uniform float clearance;
  uniform float clock;
  varying vec2 tex;
  varying float tone,depth,herb,coverage;
  void main(){
  vec4 center=modelViewMatrix*vec4(origin,1.);
  float type=plant.z;
- vec2 edge=(center.xy/min(-.01,center.z)-hero.xy/hero.z)*hero.z;
- float r=length(edge);
- float reach=max(1.15,abs(plant.x)*.46);
  vec3 delta=(center.xyz-hero)*mat3(viewMatrix);
  coverage=1.-smoothstep(53.,76.,length(delta.xz));
- if(origin.y>3.25)coverage*=1.-smoothstep(1.63,4.21,center.z-hero.z)*(1.-smoothstep(4.3,8.44,r));
- coverage*=1.-smoothstep(.44,1.63,center.z-hero.z)*(1.-smoothstep(.62*reach,1.36*reach,r));
- if((type<.5||type>7.5||type==3.)&&clearance>0.){
-  coverage*=1.-clearance*(1.-smoothstep(3.25,5.4,r))*smoothstep(-2.,-.4,center.z-hero.z);
- }
  bool hide=coverage<.002;
  herb=type>7.5?-1.:step(3.5,type);
  vec2 tile=vec2(mod(type,2.),1.-floor(mod(type,4.)*.5));
@@ -89,7 +80,7 @@ export function plant(scene,renderer,gpu,print,clumps,habitat){
  #include <colorspace_fragment>
  }`})
  const batch=new T.Mesh(geo,material);batch.frustumCulled=false;scene.add(batch)
- const tick=(hero,dusk,clear=0)=>{u.clearance.value=clear;u.clock.value=performance.now()*.001;u.hero.value.copy(hero);u.night.value=dusk;u.haze.value.copy(scene.fog.color)}
+ const tick=(hero,dusk)=>{u.clock.value=performance.now()*.001;u.hero.value.copy(hero);u.night.value=dusk;u.haze.value.copy(scene.fog.color)}
  tick.extend=extend;return tick
 }
 
@@ -105,16 +96,7 @@ export function paintCPU(collection,m,w,h,f,pix,d,night,hero){
  if(cx+ww*.5<0||cx-ww*.5>w||cy+hh*.5<0||cy-hh*.5>h||ww<3)continue
  const smooth=T.MathUtils.smoothstep,dz=-D-hero.z
  const dx=u*D-hero.x,dy=v*D-hero.y
- let fade=1-smooth(Math.hypot(m[0]*dx+m[1]*dy+m[2]*dz,m[8]*dx+m[9]*dy+m[10]*dz),53,76)
- if(dz>.44){
- const r=Math.hypot(u*hero.z+hero.x,v*hero.z+hero.y),reach=Math.max(1.15,Math.abs(width)*.46)
- if(y>3.25)fade*=1-smooth(dz,1.63,4.21)*(1-smooth(r,4.3,8.44))
- fade*=1-smooth(dz,.44,1.63)*(1-smooth(r,.62*reach,1.36*reach))
- }
- if(collection.clear&&(type===0||type===3||type>7)){
-  const r=Math.hypot(u*hero.z+hero.x,v*hero.z+hero.y)
-  fade*=1-collection.clear*(1-smooth(r,3.25,5.4))*smooth(dz,-2,-.4)
- }
+ const fade=1-smooth(Math.hypot(m[0]*dx+m[1]*dy+m[2]*dz,m[8]*dx+m[9]*dy+m[10]*dz),53,76)
  if(fade<.002)continue
  const {size,data}=previews[ww>125?0:ww>42?1:2],stride=size*2
  const left=cx-ww*.5,top=cy-hh*.5,inv=1/D
